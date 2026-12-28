@@ -544,7 +544,8 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
                                                   v_ego, cs.standstill, grade,
                                                   brake_pressed=cs.brakePressed, gas_pressed=cs.gasPressed,
                                                   enabled=self._hill_hold_enabled())
-        self.output_a_target = float(np.clip(min(a_target, float(self.output_a_target)) if self.output_a_target < 0 else a_target, ACCEL_MIN, ACCEL_MAX))
+        if np.isfinite(a_target):
+          self.output_a_target = float(np.clip(min(a_target, float(self.output_a_target)) if self.output_a_target < 0 else a_target, ACCEL_MIN, ACCEL_MAX))
         if should_stop_hill:
           self.output_should_stop = True
       except Exception:

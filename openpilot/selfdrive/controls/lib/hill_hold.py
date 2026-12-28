@@ -50,14 +50,16 @@ def hill_hold(a_target, should_stop, v_ego, standstill, grade,
     return min(a_target, ROLLBACK_ACCEL), True, True
 
   # Standstill flag alone is not enough: require near-zero speed too.
-  if v_ego < 0.5 and (standstill or v_ego < 0.1):
+  if v_ego < 0.5:
     if should_stop:
       return min(a_target, HOLD_ACCEL), True, True
     # Starting uphill: grade compensation ramps in smoothly as the
     # planner output rises through [-0.5, 0], no step discontinuity.
+    if a_target > 0:
+      return a_target, should_stop, False  # no top-up on positive output
     comp = min(G * grade, MAX_GRADE_COMP)
     scale = min(max((a_target + 0.5) / 0.5, 0.0), 1.0)
-    assisted = a_target + comp * scale
+    assisted = min(a_target + comp * scale, comp)
     if assisted > a_target:
       return assisted, should_stop, True
   return a_target, should_stop, False
