@@ -109,6 +109,7 @@ def main():
 
   params = Params()
   last_revision = -1
+  last_readback_revision = -1
   while True:
     try:
       device_id = params.get("DongleId")
@@ -135,7 +136,8 @@ def main():
         if revision != last_revision and desired:
           values, rejected = map_desired(desired)
           is_onroad = not params.get_bool("IsOffroad")
-          accepted, _ = validate(values, is_onroad=is_onroad)
+          accepted, validate_rejected = validate(values, is_onroad=is_onroad)
+          rejected.update(validate_rejected)
           if is_onroad:
             accepted = {k: v for k, v in accepted.items()
                         if k not in ("LanguageSetting", "OnroadUploads")}
@@ -170,12 +172,19 @@ def main():
                 raw = params.get(param)
                 if isinstance(raw, bytes):
                   raw = raw.decode(errors='ignore')
-                readback[app_key] = int(raw) if raw not in (None, "") else None
-          post("qrDeviceSettingsReadback",
-               {"deviceId": device_id, "tokenHash": token_hash,
-                "revision": revision, "readback": readback})
+                try:
+                  readback[app_key] = int(raw)
+                except (TypeError, ValueError):
+                  readback[app_key] = None
+          if revision != last_readback_revision:
+            post("qrDeviceSettingsReadback",
+                 {"deviceId": device_id, "tokenHash": token_hash,
+                  "revision": revision, "readback": readback})
+            last_readback_revision = revision
           cloudlog.info(f"falcon settings sync rev={revision} applied={sorted(accepted)} rejected={sorted(rejected)}")
-          last_revision = revision
+          # Driving rejections stay unconsumed so they apply once stopped.
+          if not any("driving" in str(r) for r in rejected.values()):
+            last_revision = revision
     except Exception:
       cloudlog.exception("falcon settings sync failed")
     time.sleep(10)
