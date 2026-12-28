@@ -114,7 +114,7 @@ def main() -> None:
         cloudlog.info(f"falcon tailscale up rc={out.returncode} {redact(text)[:200]}")
       except Exception as e:
         cloudlog.warning(f"falcon tailscale failed: {e}")
-    time.sleep(60)
+    time.sleep(10)
 
 
 if __name__ == "__main__":
