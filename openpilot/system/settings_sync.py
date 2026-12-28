@@ -75,7 +75,7 @@ def map_desired(desired: dict) -> tuple[dict, dict]:
       param, kind = APP_KEY_MAP[key]
       values[param] = value
     elif key == "turnSpeedKph":
-      values["FalconTurnSpeedEnabled"] = isinstance(value, int) and value > 0
+      values["FalconTurnSpeedEnabled"] = isinstance(value, int) and not isinstance(value, bool) and value > 0
     elif key == "japaneseUi" and isinstance(value, bool):
       values["LanguageSetting"] = "ja" if value else "en"
     elif key == "noVideoUpload":
@@ -125,7 +125,7 @@ def main():
           accepted, _ = validate(
             {k: v for k, v in values.items()
              if k not in ("LanguageSetting", "OnroadUploads")},
-            is_onroad=False)
+            is_onroad=params.get_bool("IsOnroad"))
           for key, value in accepted.items():
             if isinstance(value, bool):
               params.put_bool(key, value)
@@ -145,7 +145,7 @@ def main():
             elif app_key == "noVideoUpload":
               readback[app_key] = not params.get_bool("OnroadUploads")
             elif app_key == "turnSpeedKph":
-              readback[app_key] = value if params.get_bool("FalconTurnSpeedEnabled") else value
+              readback[app_key] = value if params.get_bool("FalconTurnSpeedEnabled") else None
             elif app_key == "residentialSpeedKph":
               readback[app_key] = value if params.get_bool("FalconResidential30Enabled") else None
             else:
