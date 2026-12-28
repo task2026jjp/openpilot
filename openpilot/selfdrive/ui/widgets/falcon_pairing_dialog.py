@@ -35,7 +35,8 @@ class FalconPairingDialog(Widget):
     if self._closed:
       return
     self._closed = True
-    self._generation += 1
+    with self._lock:
+      self._generation += 1
     if self.qr_texture and self.qr_texture.id != 0:
       rl.unload_texture(self.qr_texture)
     self.qr_texture = None
@@ -47,8 +48,9 @@ class FalconPairingDialog(Widget):
     self.qr_texture = None
 
   def _generate(self) -> None:
-    self._generation += 1
-    generation = self._generation
+    with self._lock:
+      self._generation += 1
+      generation = self._generation
     self._failed = False
     try:
       # Fail-closed: no DongleId, no QR. Never fall back to a shared id.
@@ -75,6 +77,7 @@ class FalconPairingDialog(Widget):
       self._drop_texture()
       self._status = "QR failed"
       self._failed = True
+      self._expires_at = time.monotonic() + 10
 
   def _register(self, device_id: str, token: str, generation: int) -> None:
     try:
