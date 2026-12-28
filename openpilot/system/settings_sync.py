@@ -12,7 +12,7 @@ BOOL_KEYS = {
   "FalconVoiceSpeedUpEnabled", "FalconVoiceLaneChangeEnabled", "FalconVoiceLeadEnabled",
   "FalconVoiceRedLightEnabled", "FalconStopChimeEnabled", "FalconSettingSoundEnabled",
   "FalconLeadSoundEnabled", "FalconSignalLogEnabled", "FalconQrLinkEnabled",
-  "FalconLanePositionEnabled", "FalconTailscaleEnabled",
+  "FalconLanePositionEnabled",
 }
 INT_KEYS = {"FalconCurveSpeedOffsetKph": (-10, 0)}
 NEVER_ON = {"FalconTrafficLightStopEnabled"}
