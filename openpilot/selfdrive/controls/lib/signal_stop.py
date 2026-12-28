@@ -26,6 +26,13 @@ class SignalStopHold:
   def update(self, red_confirmed, green_confirmed, pedestrian_clear,
              pedestrian_present, driver_start, standstill):
     """Return (force_should_stop, holding)."""
+    # Strict bools only: strings like "false" must never release a hold.
+    red_confirmed = red_confirmed is True
+    green_confirmed = green_confirmed is True
+    pedestrian_clear = pedestrian_clear is True
+    pedestrian_present = pedestrian_present is True
+    driver_start = driver_start is True
+    standstill = standstill is True
     if driver_start:
       self.holding = False
       return False, False

@@ -115,7 +115,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
         from openpilot.common.params import Params
         self._residential30 = Params().get_bool("FalconResidential30Enabled")
       except Exception:
-        self._residential30 = True
+        pass  # keep last known; never force ON
     return self._residential30
 
   def _speed_limit_link_enabled(self):
@@ -125,7 +125,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
         from openpilot.common.params import Params
         self._speed_limit_link = Params().get_bool("FalconSpeedLimitLinkEnabled")
       except Exception:
-        self._speed_limit_link = True
+        pass  # keep last known; never force ON
     return self._speed_limit_link
 
   def _turn_speed_enabled(self):
@@ -145,7 +145,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
         from openpilot.common.params import Params
         self._hill_hold = Params().get_bool("FalconHillHoldEnabled")
       except Exception:
-        self._hill_hold = True
+        self._hill_hold = False  # fail safe: no accel assist
     return self._hill_hold
 
   def _narrow_road_enabled(self):
@@ -544,7 +544,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
                                                   v_ego, cs.standstill, grade,
                                                   brake_pressed=cs.brakePressed, gas_pressed=cs.gasPressed,
                                                   enabled=self._hill_hold_enabled())
-        self.output_a_target = float(np.clip(min(a_target, float(self.output_a_target)) if self.output_a_target < 0 else a_target, ACCEL_MIN, ACCEL_MAX))
+        self.output_a_target = float(np.clip(a_target, ACCEL_MIN, ACCEL_MAX))
         if should_stop_hill:
           self.output_should_stop = True
       except Exception:
