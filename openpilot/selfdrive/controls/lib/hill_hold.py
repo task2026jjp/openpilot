@@ -59,7 +59,7 @@ def hill_hold(a_target, should_stop, v_ego, standstill, grade,
     if a_target <= 0:
       return a_target, should_stop, False
     # Continuous start assistance, zero at a_target=0.
-    assisted = a_target + comp * a_target / (a_target + 0.5)
+    assisted = a_target + comp * a_target / (a_target + 0.1)
     if assisted > a_target:
       return assisted, should_stop, True
   return a_target, should_stop, False
