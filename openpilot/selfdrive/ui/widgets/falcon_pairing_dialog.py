@@ -56,7 +56,7 @@ class FalconPairingDialog(Widget):
         device_id = device_id.decode()
       if not device_id:
         self._drop_texture()
-        self._status = "デバイスIDなし"
+        self._status = "No device ID"
         self._expires_at = 0.0
         self._failed = True
         return
@@ -68,12 +68,12 @@ class FalconPairingDialog(Widget):
       if not self.qr_texture or self.qr_texture.id == 0:
         raise RuntimeError("QR texture creation failed")
       self._expires_at = time.monotonic() + TOKEN_TTL_S
-      self._status = "登録中…"
+      self._status = "Registering..."
       threading.Thread(target=self._register, args=(str(device_id), token, generation), daemon=True).start()
     except Exception:
       cloudlog.exception("Falcon QR code generation failed")
       self._drop_texture()
-      self._status = "QR作成失敗"
+      self._status = "QR failed"
       self._failed = True
 
   def _register(self, device_id: str, token: str, generation: int) -> None:
@@ -87,12 +87,12 @@ class FalconPairingDialog(Widget):
         ok = resp.status == 200
       if generation == self._generation:
         self._failed = not ok
-        self._status = "読み取り" if ok else "登録失敗"
+        self._status = "Scan QR" if ok else "Register failed"
     except Exception:
       cloudlog.exception("Falcon QR pairing register failed")
       if generation == self._generation:
         self._failed = True
-        self._status = "登録失敗"
+        self._status = "Register failed"
 
   def _render(self, rect: rl.Rectangle) -> int:
     rl.clear_background(rl.Color(224, 224, 224, 255))
