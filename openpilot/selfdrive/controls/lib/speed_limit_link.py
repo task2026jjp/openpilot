@@ -7,10 +7,10 @@ import math
 
 
 def speed_limit_capped_v_cruise(v_cruise_ms, map_speed_limit_ms, map_speed_limit_valid, enabled=True):
-  if not enabled or not map_speed_limit_valid:
+  if enabled is not True or map_speed_limit_valid is not True:
     return v_cruise_ms
   if not (math.isfinite(v_cruise_ms) and math.isfinite(map_speed_limit_ms)):
     return v_cruise_ms
-  if map_speed_limit_ms <= 0.0:
+  if map_speed_limit_ms < 5.0 or map_speed_limit_ms > 40.0:
     return v_cruise_ms
   return min(v_cruise_ms, map_speed_limit_ms)
