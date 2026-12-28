@@ -62,8 +62,7 @@ class FalconPairingDialog(Widget):
         return
       payload = QrLink(str(device_id)).issue()
       token = payload.rsplit("token=", 1)[-1]
-      if self.qr_texture and self.qr_texture.id != 0:
-        rl.unload_texture(self.qr_texture)
+      self._drop_texture()
       self.qr_texture = make_texture(payload)
       if not self.qr_texture or self.qr_texture.id == 0:
         raise RuntimeError("QR texture creation failed")
@@ -110,7 +109,7 @@ class FalconPairingDialog(Widget):
                     rl.Vector2(tx, int(rect.y + rect.height * 0.18)), 32, 0.0, rl.BLACK)
     status = self._status
     if self.qr_texture is not None and remaining > 0 and not self._failed:
-      status = f"{status}（{remaining // 60}:{remaining % 60:02d}）"
+      status = f"{status}({remaining // 60}:{remaining % 60:02d})"
     rl.draw_text_ex(gui_app.font(FontWeight.NORMAL), status,
                     rl.Vector2(tx, int(rect.y + rect.height * 0.45)), 24, 0.0, rl.BLACK)
     self._close_btn.render(rl.Rectangle(rect.x + rect.width - 90, rect.y + 10, 80, 80))
