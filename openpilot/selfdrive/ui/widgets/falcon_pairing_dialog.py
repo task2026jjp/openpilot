@@ -87,7 +87,7 @@ class FalconPairingDialog(Widget):
         ok = resp.status == 200
       if generation == self._generation:
         self._failed = not ok
-        self._status = "アプリで読み取り" if ok else "登録失敗"
+        self._status = "読み取り" if ok else "登録失敗"
     except Exception:
       cloudlog.exception("Falcon QR pairing register failed")
       if generation == self._generation:
@@ -107,11 +107,11 @@ class FalconPairingDialog(Widget):
                           rl.Rectangle(rect.x + 8, rect.y + (rect.height - size) / 2, size, size), rl.Vector2(0, 0), 0, rl.WHITE)
     tx = int(rect.x + size + 24)
     rl.draw_text_ex(gui_app.font(FontWeight.NORMAL), "Falcon Pilot",
-                    rl.Vector2(tx, int(rect.y + rect.height * 0.18)), 40, 0.0, rl.BLACK)
+                    rl.Vector2(tx, int(rect.y + rect.height * 0.18)), 32, 0.0, rl.BLACK)
     status = self._status
     if self.qr_texture is not None and remaining > 0 and not self._failed:
       status = f"{status}（{remaining // 60}:{remaining % 60:02d}）"
     rl.draw_text_ex(gui_app.font(FontWeight.NORMAL), status,
-                    rl.Vector2(tx, int(rect.y + rect.height * 0.45)), 26, 0.0, rl.BLACK)
+                    rl.Vector2(tx, int(rect.y + rect.height * 0.45)), 24, 0.0, rl.BLACK)
     self._close_btn.render(rl.Rectangle(rect.x + rect.width - 90, rect.y + 10, 80, 80))
     return 0
