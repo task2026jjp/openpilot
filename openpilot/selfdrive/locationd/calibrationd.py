@@ -8,6 +8,8 @@ and the image input into the neural network is not corrected for roll.
 
 import os
 import capnp
+import time
+
 import numpy as np
 from typing import NoReturn
 
@@ -301,7 +303,11 @@ def main() -> NoReturn:
 
     # 4Hz driven by cameraOdometry
     if sm.frame % 5 == 0:
-      calibrator.send_data(pm, sm.all_checks())
+      # FalconPilot valid-chain fix: carState alive/freq measured at this
+      # loop's rate misjudges a healthy 100Hz service. Judge carState by
+      # canValid plus <1s silence; cameraOdometry checks unchanged.
+      car_state_ok = bool(sm['carState'].canValid) and (time.monotonic() - sm.recv_time['carState'] < 1.0)
+      calibrator.send_data(pm, sm.all_checks(['cameraOdometry']) and car_state_ok)
 
 
 if __name__ == "__main__":

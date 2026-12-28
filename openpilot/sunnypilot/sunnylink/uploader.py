@@ -115,6 +115,10 @@ class Uploader:
         if is_uploaded:
           continue
 
+        # FalconPilot item 1: never upload video; logs (qlog/rlog) are kept.
+        if name == "qcamera.ts":
+          continue
+
         # limit uploading on metered connections
         if metered:
           dt = datetime.timedelta(hours=12)

@@ -112,6 +112,16 @@ struct SelfdriveStateSP @0x81c2f05a394cf4af {
 
     promptSingleLow @31;
     promptSingleHigh @32;
+    voiceStop @33;
+    voiceTurn @34;
+    voiceSpeedUp @35;
+    voiceLaneChange @36;
+    voiceLead @37;
+    chimeStop @38;
+    voiceRedLight @39;
+    settingSound @40;
+    leadSound @41;
+    voiceResidential @42;
   }
 }
 
@@ -360,6 +370,21 @@ struct OnroadEventSP @0xda96579883444c35 {
     e2eChime @23;
     laneChangeRoadEdge @24;
     bigModelReady @25;
+    narrowRoadWarning @26;
+    stopSignWarning @27;
+    trafficLightWarning @28;
+    detectionWarning @29;
+    voiceStop @30;
+    voiceTurn @31;
+    voiceSpeedUp @32;
+    voiceLaneChange @33;
+    voiceLead @34;
+    chimeStop @35;
+    voiceRedLight @36;
+    settingSound @37;
+    leadSound @38;
+    lanePositionWarning @39;
+    voiceResidential @40;
   }
 }
 

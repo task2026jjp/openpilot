@@ -1,0 +1,57 @@
+import math
+
+# FalconPilot item 9: hill rollback prevention at stop / start.
+# Grade is estimated from the model path slope ahead (dz/dx).
+# - While the planner already wants to stop on an uphill grade, keep
+#   should_stop and request enough brake accel to hold.
+# - If rollback is detected (negative v_ego) on an uphill grade,
+#   request stronger brake accel and should_stop.
+# - When starting uphill, add grade compensation so the accel
+#   request covers the hill load instead of rolling back first.
+# It does not act when: disabled, grade unknown or below 3%, driver
+# presses gas (start intent) or brake, speed is above walking pace
+# (except rollback), or longitudinal control is not openpilot's
+# (checked by the caller).
+MIN_GRADE = 0.03
+HOLD_ACCEL = -0.5
+ROLLBACK_ACCEL = -1.0
+MAX_GRADE_COMP = 0.8
+G = 9.81
+
+
+def estimate_grade(xs, zs):
+  try:
+    x0, z0 = float(xs[0]), float(zs[0])
+    for x, z in zip(xs, zs, strict=False):
+      x, z = float(x), float(z)
+      if x - x0 >= 8.0:
+        if not (math.isfinite(x) and math.isfinite(z) and math.isfinite(x0) and math.isfinite(z0)):
+          return None
+        grade = (z - z0) / (x - x0)
+        return grade if math.isfinite(grade) and abs(grade) <= 0.25 else None
+  except (TypeError, ValueError, IndexError):
+    return None
+  return None
+
+
+def hill_hold(a_target, should_stop, v_ego, standstill, grade,
+              brake_pressed=False, gas_pressed=False, enabled=True):
+  """Return (a_target, should_stop, active)."""
+  if not enabled or grade is None or brake_pressed or gas_pressed:
+    return a_target, should_stop, False
+  if not (math.isfinite(a_target) and math.isfinite(v_ego) and math.isfinite(grade)):
+    return a_target, should_stop, False
+  if grade < MIN_GRADE:
+    return a_target, should_stop, False
+
+  if v_ego < -0.1:  # rolling back uphill
+    return min(a_target, ROLLBACK_ACCEL), True, True
+
+  if standstill or v_ego < 0.5:
+    if should_stop:
+      return min(a_target, HOLD_ACCEL), True, True
+    # Starting uphill: cover the hill load so it does not roll back.
+    comp = min(G * grade, MAX_GRADE_COMP)
+    if a_target < comp:
+      return comp, should_stop, True
+  return a_target, should_stop, False

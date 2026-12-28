@@ -87,10 +87,12 @@ class LongitudinalPlannerSP:
     return self.output_v_target, self.output_a_target
 
   def _update_curve_speed(self) -> None:
-    # with Smart Cruise Control vision on, curve slowdown is its job, not upstream's e2e curve offset
+    # with Smart Cruise Control vision on, stock curve slowdown is its job,
+    # but the FalconPilot curve correction (item 3) stays connected.
     scc_curves = self.scc.vision.enabled and self.openpilot_longitudinal
-    if scc_curves != isinstance(self.curve_speed, NoCurveSpeed):
-      self.curve_speed = NoCurveSpeed() if scc_curves else CurveSpeed(self.dt)
+    self.curve_stock_enabled = not scc_curves
+    if isinstance(getattr(self, 'curve_speed', None), NoCurveSpeed):
+      self.curve_speed = CurveSpeed(self.dt)
 
   def update(self, sm: messaging.SubMaster) -> None:
     self._update_curve_speed()

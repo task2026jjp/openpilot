@@ -53,6 +53,7 @@ from openpilot.common.version import get_build_metadata
 from openpilot.common.hardware.hw import Paths
 from openpilot.system.athena.rpc import (boolean, dict_of, dispatcher, either, handle, integer, is_call, is_response,
                                          list_of, loads, number, one_of, regex, struct)
+from openpilot.system.athena.log_retrieval import list_log_files, read_log_chunk, wifi_only
 
 
 ATHENA_HOST = os.getenv('ATHENA_HOST', 'wss://athena.comma.ai')
@@ -171,6 +172,14 @@ def strip_zst_extension(fn: str) -> str:
   return fn
 
 
+# FalconPilot item 1: video files must not be uploaded, including via the
+# Athena/Sunnylinkd remote upload queue. Logs (qlog/rlog) are kept.
+VIDEO_FILENAMES = {"qcamera.ts", "fcamera.hevc", "dcamera.hevc", "ecamera.hevc"}
+
+def is_video_filename(fn: str) -> bool:
+  return os.path.basename(strip_zst_extension(fn)) in VIDEO_FILENAMES
+
+
 class AbortTransferException(Exception):
   pass
 
@@ -184,6 +193,8 @@ class UploadQueueCache:
       upload_queue_json = Params().get("AthenadUploadQueue")
       if upload_queue_json is not None:
         for item in upload_queue_json:
+          if is_video_filename(item.get("path", "")):
+            continue
           upload_queue.put(UploadItem.from_dict(item))
     except Exception:
       cloudlog.exception("athena.UploadQueueCache.initialize.exception")
@@ -692,6 +703,33 @@ dispatcher.add_method(video_clips.deleteClip, filename=CLIP_FILENAME)
 dispatcher.add_method(video_clips.getClipChunk, filename=CLIP_FILENAME, offset=integer(0, 2**32))
 
 
+def _phone_log_wifi_ok() -> bool:
+  try:
+    if not Params().get_bool("FalconLogPhoneEnabled"):
+      return False
+  except Exception:
+    pass
+  network_type = HARDWARE.get_network_type()
+  return wifi_only("wifi" if network_type == NetworkType.wifi else "other",
+                   HARDWARE.get_network_metered(network_type))
+
+
+@dispatcher.add_method
+def listPhoneLogFiles() -> dict:
+  # FalconPilot item 8: qlog/rlog only, Wi-Fi only, size + SHA-256.
+  if not _phone_log_wifi_ok():
+    return {"error": "wifi_only", "files": []}
+  return {"files": list_log_files(Paths.log_root())}
+
+
+@dispatcher.add_method(fn=regex(DATA_PATH), offset=integer(0, 2**32))
+def getPhoneLogChunk(fn: str, offset: int) -> dict:
+  if not _phone_log_wifi_ok():
+    return {"error": "wifi_only"}
+  chunk = read_log_chunk(Paths.log_root(), fn, offset)
+  return chunk if chunk is not None else {"error": "not_found"}
+
+
 @dispatcher.add_method(fn=regex(DATA_PATH), url=UPLOAD_URL, headers=UPLOAD_HEADERS)
 def uploadFileToUrl(fn: str, url: str, headers: dict[str, str]) -> UploadFilesToUrlResponse:
   # this is because mypy doesn't understand that the decorator doesn't change the return type
@@ -710,6 +748,10 @@ def uploadFilesToUrls(files_data: list[UploadFileDict]) -> UploadFilesToUrlRespo
   items: list[UploadItemDict] = []
   failed: list[str] = []
   for file in files:
+    if is_video_filename(file.fn):
+      failed.append(file.fn)
+      continue
+
     path_internal = os.path.join(Paths.log_root(), file.fn)
     path_external = os.path.join(Paths.log_root_external(), file.fn)
     if os.path.exists(path_internal) or os.path.exists(strip_zst_extension(path_internal)):

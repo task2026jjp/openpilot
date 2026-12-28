@@ -40,6 +40,16 @@ sound_list_sp: dict[int, tuple[str, int | None, float]] = {
   # AudibleAlertSP, file name, play count (none for infinite)
   AudibleAlertSP.promptSingleLow: ("prompt_single_low.wav", 1, MAX_VOLUME),
   AudibleAlertSP.promptSingleHigh: ("prompt_single_high.wav", 1, MAX_VOLUME),
+  AudibleAlertSP.voiceStop: ("falcon_voice_stop.wav", 1, MAX_VOLUME),
+  AudibleAlertSP.voiceTurn: ("falcon_voice_turn.wav", 1, MAX_VOLUME),
+  AudibleAlertSP.voiceSpeedUp: ("falcon_voice_speed_up.wav", 1, MAX_VOLUME),
+  AudibleAlertSP.voiceLaneChange: ("falcon_voice_lane_change.wav", 1, MAX_VOLUME),
+  AudibleAlertSP.voiceLead: ("falcon_voice_lead.wav", 1, MAX_VOLUME),
+  AudibleAlertSP.chimeStop: ("prompt_single_high.wav", 1, MAX_VOLUME),
+  AudibleAlertSP.voiceRedLight: ("falcon_voice_red_light.wav", 1, MAX_VOLUME),
+  AudibleAlertSP.voiceResidential: ("falcon_voice_residential.wav", 1, MAX_VOLUME),
+  AudibleAlertSP.settingSound: ("prompt_single_low.wav", 1, MAX_VOLUME),
+  AudibleAlertSP.leadSound: ("prompt_single_high.wav", 1, MAX_VOLUME),
 }
 
 sound_list: dict[int, tuple[str, int | None, float]] = {
@@ -95,18 +105,25 @@ class Soundd(QuietMode):
 
   def load_sounds(self):
     self.loaded_sounds: dict[int, np.ndarray] = {}
+    try:
+      from openpilot.selfdrive.ui.voice_assets import restore_voice_wavs
+      restore_voice_wavs(BASEDIR + "/openpilot/selfdrive/assets/sounds")
+    except Exception:
+      cloudlog.exception("soundd: voice wav restore failed, continuing")
 
-    # Load all sounds
+    # Load all sounds. A missing/corrupt file must not stop soundd
+    # or other warning sounds: skip that sound and continue.
     for sound in sound_list:
       filename, _, _ = sound_list[sound]
-
-      with wave.open(BASEDIR + "/openpilot/selfdrive/assets/sounds/" + filename, 'r') as wavefile:
-        assert wavefile.getnchannels() == 1
-        assert wavefile.getsampwidth() == 2
-        assert wavefile.getframerate() == SAMPLE_RATE
-
-        length = wavefile.getnframes()
-        self.loaded_sounds[sound] = np.frombuffer(wavefile.readframes(length), dtype=np.int16).astype(np.float32) / (2**16/2)
+      try:
+        with wave.open(BASEDIR + "/openpilot/selfdrive/assets/sounds/" + filename, 'r') as wavefile:
+          if wavefile.getnchannels() != 1 or wavefile.getsampwidth() != 2 or wavefile.getframerate() != SAMPLE_RATE:
+            cloudlog.warning(f"soundd: skipping {filename}, unexpected format")
+            continue
+          length = wavefile.getnframes()
+          self.loaded_sounds[sound] = np.frombuffer(wavefile.readframes(length), dtype=np.int16).astype(np.float32) / (2**16/2)
+      except Exception:
+        cloudlog.exception(f"soundd: failed to load {filename}, skipping")
 
   def get_sound_data(self, frames): # get "frames" worth of data from the current alert sound, looping when required
 
@@ -114,7 +131,9 @@ class Soundd(QuietMode):
 
     if self.should_play_sound(self.current_alert):
       num_loops = sound_list[self.current_alert][1]
-      sound_data = self.loaded_sounds[self.current_alert]
+      sound_data = self.loaded_sounds.get(self.current_alert)
+      if sound_data is None or len(sound_data) == 0:
+        return ret
       written_frames = 0
 
       current_sound_frame = self.current_sound_frame % len(sound_data)
