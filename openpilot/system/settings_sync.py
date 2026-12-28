@@ -43,6 +43,16 @@ def validate(desired: dict, is_onroad: bool) -> tuple[dict, dict]:
         rejected[key] = "driving: resend when stopped"
       else:
         accepted[key] = value
+    elif key == "LanguageSetting" and value in ("ja", "en"):
+      if is_onroad:
+        rejected[key] = "driving: resend when stopped"
+      else:
+        accepted[key] = value
+    elif key == "OnroadUploads" and isinstance(value, bool):
+      if is_onroad:
+        rejected[key] = "driving: resend when stopped"
+      else:
+        accepted[key] = False
     else:
       rejected[key] = "not allowlisted"
   return accepted, rejected
@@ -124,19 +134,21 @@ def main():
         desired = data.get("desired") or {}
         if revision != last_revision and desired:
           values, rejected = map_desired(desired)
-          accepted, _ = validate(
-            {k: v for k, v in values.items()
-             if k not in ("LanguageSetting", "OnroadUploads")},
-            is_onroad=not params.get_bool("IsOffroad"))
+          is_onroad = not params.get_bool("IsOffroad")
+          accepted, _ = validate(values, is_onroad=is_onroad)
+          if is_onroad:
+            accepted = {k: v for k, v in accepted.items()
+                        if k not in ("LanguageSetting", "OnroadUploads")}
           for key, value in accepted.items():
-            if isinstance(value, bool):
-              params.put_bool(key, value)
-            else:
-              params.put_int(key, int(value))
-          if "LanguageSetting" in values:
-            params.put("LanguageSetting", values["LanguageSetting"])
-          if "OnroadUploads" in values:
-            params.put_bool("OnroadUploads", bool(values["OnroadUploads"]))
+            try:
+              if isinstance(value, bool):
+                params.put_bool(key, value)
+              elif key == "LanguageSetting":
+                params.put(key, value)
+              else:
+                params.put(key, str(int(value)))
+            except Exception:
+              cloudlog.exception(f"falcon settings sync put failed {key}")
           # Read back what actually landed; report only mapped app keys.
           readback = {}
           for app_key, value in desired.items():
@@ -152,8 +164,13 @@ def main():
               readback[app_key] = value if params.get_bool("FalconResidential30Enabled") else None
             else:
               param, kind = APP_KEY_MAP[app_key]
-              readback[app_key] = (params.get_bool(param) if kind == "bool"
-                                   else params.get_int(param))
+              if kind == "bool":
+                readback[app_key] = params.get_bool(param)
+              else:
+                raw = params.get(param)
+                if isinstance(raw, bytes):
+                  raw = raw.decode(errors='ignore')
+                readback[app_key] = int(raw) if raw not in (None, "") else None
           post("qrDeviceSettingsReadback",
                {"deviceId": device_id, "tokenHash": token_hash,
                 "revision": revision, "readback": readback})
