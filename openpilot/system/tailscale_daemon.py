@@ -93,7 +93,7 @@ def main() -> None:
         pass
       enabled = True
     try:
-      is_onroad = params.get_bool("IsOnroad")
+      is_onroad = not params.get_bool("IsOffroad")
     except Exception:
       is_onroad = True
     if is_onroad:

@@ -125,7 +125,7 @@ def main():
           accepted, _ = validate(
             {k: v for k, v in values.items()
              if k not in ("LanguageSetting", "OnroadUploads")},
-            is_onroad=params.get_bool("IsOnroad"))
+            is_onroad=not params.get_bool("IsOffroad"))
           for key, value in accepted.items():
             if isinstance(value, bool):
               params.put_bool(key, value)
