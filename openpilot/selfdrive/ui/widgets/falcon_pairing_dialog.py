@@ -83,7 +83,7 @@ class FalconPairingDialog(Widget):
         "https://us-central1-falcon-pilot-926e7.cloudfunctions.net/qrPairingRegister",
         data=body, headers={"Content-Type": "application/json"})
       with urllib.request.urlopen(req, timeout=10) as resp:
-        ok = resp.status == 200
+        ok = resp.status == 200 and json.loads(resp.read() or b"{}").get("ok") is True
       if generation == self._generation:
         self._failed = not ok
         self._status = "Scan QR" if ok else "Register failed"
