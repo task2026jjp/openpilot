@@ -6,6 +6,7 @@ No auth keys are handled here; login state lives in /data/tailscale.
 """
 import os
 import re
+import signal
 import subprocess
 import tarfile
 import time
@@ -37,6 +38,8 @@ def ensure_binary() -> bool:
     os.makedirs(os.path.join(TS_DIR, "bin"), exist_ok=True)
     archive = os.path.join(TS_DIR, "tailscale.tgz")
     urllib.request.urlretrieve(TS_TARBALL, archive)
+    if os.path.getsize(archive) > 100 * 1024 * 1024:
+      return False
     with tarfile.open(archive) as tar:
       for member in tar.getmembers():
         name = os.path.basename(member.name)
@@ -60,7 +63,7 @@ def ensure_daemon() -> None:
       subprocess.Popen([TSD_BIN, "--state=" + os.path.join(TS_DIR, "state", "tailscaled.state"),
                         "--socket=" + os.path.join(TS_DIR, "tailscaled.sock"),
                         "--tun=userspace-networking"],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
       cloudlog.info("falcon tailscaled started")
   except Exception as e:
     cloudlog.warning(f"falcon tailscaled start failed: {e}")
@@ -78,6 +81,8 @@ def main() -> None:
       is_onroad = params.get_bool("IsOnroad")
     except Exception:
       enabled, is_onroad = False, True
+    if is_onroad:
+      subprocess.run(["pkill", "-f", "tailscaled.sock"], capture_output=True)
     if should_connect(enabled, is_onroad) and ensure_binary():
       ensure_daemon()
       try:
