@@ -190,7 +190,9 @@ def main():
             elif app_key in ("turnSpeedKph", "residentialSpeedKph"):
               raw_f = _read_param_file("FalconTurnSpeedKph" if app_key == "turnSpeedKph" else "FalconResidentialSpeedKph")
               try:
-                readback[app_key] = int(raw_f) if raw_f is not None else None
+                v = int(raw_f) if raw_f is not None else None
+                lo, hi = (5, 40) if app_key == "turnSpeedKph" else (10, 30)
+                readback[app_key] = v if v is not None and lo <= v <= hi else None
               except ValueError:
                 readback[app_key] = None
             else:

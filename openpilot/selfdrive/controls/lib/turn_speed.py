@@ -14,7 +14,7 @@ def _read_kph():
   except Exception:
     return 20.0
 
-TURN_TARGET_KPH = _read_kph()
+TURN_TARGET_KPH = 20.0
 TURN_MAX_V_EGO_KPH = 60.0
 TURN_MIN_PRED_LAT_ACCEL = 1.5  # m/s^2
 KPH_TO_MS = 1000.0 / 3600.0
@@ -25,9 +25,10 @@ def turn_capped_v_cruise(v_cruise_ms, v_ego_ms, one_blinker, max_pred_lat_accel,
     return v_cruise_ms
   if not (math.isfinite(v_cruise_ms) and math.isfinite(v_ego_ms) and math.isfinite(max_pred_lat_accel)):
     return v_cruise_ms
+  target_kph = _read_kph()  # re-read: parked changes apply without restart
   v_ego_kph = v_ego_ms / KPH_TO_MS
-  if v_ego_kph <= TURN_TARGET_KPH or v_ego_kph > TURN_MAX_V_EGO_KPH:
+  if v_ego_kph <= target_kph or v_ego_kph > TURN_MAX_V_EGO_KPH:
     return v_cruise_ms
   if abs(max_pred_lat_accel) < TURN_MIN_PRED_LAT_ACCEL:
     return v_cruise_ms
-  return min(v_cruise_ms, TURN_TARGET_KPH * KPH_TO_MS)
+  return min(v_cruise_ms, target_kph * KPH_TO_MS)

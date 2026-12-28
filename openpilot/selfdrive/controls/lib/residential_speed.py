@@ -14,7 +14,8 @@ def _read_kph():
   except Exception:
     return 30.0
 
-RESIDENTIAL_CAP_KPH = _read_kph()
+RESIDENTIAL_CAP_KPH = 30.0
+DETECT_THRESHOLD_MS = 30.0 * 1000.0 / 3600.0
 KPH_TO_MS = 1000.0 / 3600.0
 RESIDENTIAL_CAP_MS = RESIDENTIAL_CAP_KPH * KPH_TO_MS
 
@@ -24,6 +25,7 @@ def residential_capped_v_cruise(v_cruise_ms, map_speed_limit_ms, map_speed_limit
     return v_cruise_ms
   if not (math.isfinite(v_cruise_ms) and math.isfinite(map_speed_limit_ms)):
     return v_cruise_ms
-  if map_speed_limit_ms <= 0.0 or map_speed_limit_ms > RESIDENTIAL_CAP_MS + 0.1:
+  if map_speed_limit_ms <= 0.0 or map_speed_limit_ms > DETECT_THRESHOLD_MS + 0.1:
     return v_cruise_ms
-  return min(v_cruise_ms, RESIDENTIAL_CAP_MS, map_speed_limit_ms)
+  cap_ms = _read_kph() * KPH_TO_MS  # re-read: parked changes apply without restart
+  return min(v_cruise_ms, cap_ms, map_speed_limit_ms)
