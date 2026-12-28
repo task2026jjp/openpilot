@@ -27,6 +27,10 @@ def main() -> None:
   while True:
     try:
       enabled = params.get_bool("FalconTailscaleEnabled")
+      if not enabled:
+        # No device UI toggle exists; a saved 0 would block enabling forever.
+        params.put_bool("FalconTailscaleEnabled", True)
+        enabled = True
       is_onroad = params.get_bool("IsOnroad")
     except Exception:
       enabled, is_onroad = False, True
