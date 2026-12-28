@@ -14,7 +14,7 @@ PEDESTRIAN_CHECK_IMPLEMENTED = False
 def signal_braking_allowed(setting_enabled, pedestrian_check_available=None):
   if pedestrian_check_available is None:
     pedestrian_check_available = PEDESTRIAN_CHECK_IMPLEMENTED
-  return bool(setting_enabled) and bool(pedestrian_check_available)
+  return setting_enabled is True and PEDESTRIAN_CHECK_IMPLEMENTED is True
 
 
 class SignalStopHold:
