@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import threading
 import time
 import urllib.request
@@ -71,11 +72,6 @@ class FalconPairingDialog(Widget):
         raise RuntimeError("QR texture creation failed")
       self._expires_at = time.monotonic() + TOKEN_TTL_S
       self._status = "Registering..."
-      try:
-        with open("/data/falcon_pair_token", "w") as f:
-          f.write(token)
-      except Exception:
-        cloudlog.exception("Falcon QR token save failed")
       threading.Thread(target=self._register, args=(str(device_id), token, generation), daemon=True).start()
     except Exception:
       cloudlog.exception("Falcon QR code generation failed")
@@ -93,6 +89,19 @@ class FalconPairingDialog(Widget):
         data=body, headers={"Content-Type": "application/json"})
       with urllib.request.urlopen(req, timeout=10) as resp:
         ok = resp.status == 200 and json.loads(resp.read() or b"{}").get("ok") is True
+      if ok:
+        with self._lock:
+          current = generation == self._generation
+        if current:
+          try:
+            tmp = "/data/falcon_pair_token.tmp"
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w") as f:
+              f.write(token)
+            os.replace(tmp, "/data/falcon_pair_token")
+          except Exception:
+            cloudlog.exception("Falcon QR token save failed")
+            ok = False
       with self._lock:
         if generation == self._generation:
           self._failed = not ok

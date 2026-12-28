@@ -103,7 +103,7 @@ def main():
     try:
       device_id = params.get("DongleId")
       if isinstance(device_id, bytes):
-        device_id = device_id.decode()
+        device_id = device_id.decode(errors='ignore')
       token = ""
       if os.path.exists(TOKEN_PATH):
         with open(TOKEN_PATH) as f:
@@ -143,7 +143,7 @@ def main():
             if app_key in rejected:
               continue
             if app_key == "japaneseUi":
-              readback[app_key] = (params.get("LanguageSetting").decode() if isinstance(params.get("LanguageSetting"), bytes) else params.get("LanguageSetting")) == "ja"
+              readback[app_key] = (params.get("LanguageSetting").decode(errors='ignore') if isinstance(params.get("LanguageSetting"), bytes) else params.get("LanguageSetting")) == "ja"
             elif app_key == "noVideoUpload":
               readback[app_key] = not params.get_bool("OnroadUploads")
             elif app_key == "turnSpeedKph":
