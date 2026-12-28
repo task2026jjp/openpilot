@@ -45,6 +45,18 @@ def get_cruise_accel(v_cruise, v_ego, a_cruise_prev, a_target_prev, dt, a_min=A_
   return target_accel
 
 
+
+def _falcon_bool(key):
+  try:
+    from openpilot.common.params import Params
+    return Params().get_bool(key)
+  except Exception:
+    try:
+      with open(f"/data/params/d/{key}") as f:
+        return f.read().strip() in ("1", "true", "True")
+    except Exception:
+      raise
+
 class LongitudinalPlanner(LongitudinalPlannerSP):
   def __init__(self, CP, CP_SP, init_v=0.0, init_a=0.0, dt=DT_MDL):
     self.CP = CP
@@ -113,7 +125,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     if self._residential30_counter % 20 == 1:
       try:
         from openpilot.common.params import Params
-        self._residential30 = Params().get_bool("FalconResidential30Enabled")
+        self._residential30 = _falcon_bool("FalconResidential30Enabled")
       except Exception:
         pass  # keep last known; never force ON
     return self._residential30
@@ -123,7 +135,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     if self._speed_limit_link_counter % 20 == 1:
       try:
         from openpilot.common.params import Params
-        self._speed_limit_link = Params().get_bool("FalconSpeedLimitLinkEnabled")
+        self._speed_limit_link = _falcon_bool("FalconSpeedLimitLinkEnabled")
       except Exception:
         pass  # keep last known; never force ON
     return self._speed_limit_link
@@ -133,7 +145,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     if self._turn_speed_counter % 20 == 1:
       try:
         from openpilot.common.params import Params
-        self._turn_speed = Params().get_bool("FalconTurnSpeedEnabled")
+        self._turn_speed = _falcon_bool("FalconTurnSpeedEnabled")
       except Exception:
         self._turn_speed = True
     return self._turn_speed
@@ -143,7 +155,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     if self._hill_hold_counter % 20 == 1:
       try:
         from openpilot.common.params import Params
-        self._hill_hold = Params().get_bool("FalconHillHoldEnabled")
+        self._hill_hold = _falcon_bool("FalconHillHoldEnabled")
       except Exception:
         self._hill_hold = False  # fail safe: no accel assist
     return self._hill_hold
@@ -153,7 +165,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     if self._narrow_enabled_counter % 20 == 1:
       try:
         from openpilot.common.params import Params
-        self._narrow_enabled = Params().get_bool("FalconNarrowRoadEnabled")
+        self._narrow_enabled = _falcon_bool("FalconNarrowRoadEnabled")
       except Exception:
         self._narrow_enabled = True
     return self._narrow_enabled
@@ -163,7 +175,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     if self._stop_sign_counter % 20 == 1:
       try:
         from openpilot.common.params import Params
-        self._stop_sign_enabled_flag = Params().get_bool("FalconStopSignEnabled")
+        self._stop_sign_enabled_flag = _falcon_bool("FalconStopSignEnabled")
       except Exception:
         self._stop_sign_enabled_flag = True
     return self._stop_sign_enabled_flag
@@ -173,7 +185,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     if self._detection_enabled_counter % 20 == 1:
       try:
         from openpilot.common.params import Params
-        self._detection_enabled_flag = Params().get_bool("FalconDetectionWarnEnabled")
+        self._detection_enabled_flag = _falcon_bool("FalconDetectionWarnEnabled")
       except Exception:
         self._detection_enabled_flag = True
     return self._detection_enabled_flag
@@ -183,7 +195,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     if self._lane_position_counter % 20 == 1:
       try:
         from openpilot.common.params import Params
-        self._lane_position_enabled_flag = Params().get_bool("FalconLanePositionEnabled")
+        self._lane_position_enabled_flag = _falcon_bool("FalconLanePositionEnabled")
       except Exception:
         self._lane_position_enabled_flag = True
     return self._lane_position_enabled_flag
@@ -296,7 +308,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
       if residential_now and not self._residential_voice_active and self._residential_voice_cooldown == 0:
         try:
           from openpilot.common.params import Params
-          if Params().get_bool("FalconVoiceResidentialEnabled"):
+          if _falcon_bool("FalconVoiceResidentialEnabled"):
             self.events_sp.add(custom.OnroadEventSP.EventName.voiceResidential)
             self._residential_voice_cooldown = 600
         except Exception:

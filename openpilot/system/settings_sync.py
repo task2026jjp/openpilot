@@ -97,6 +97,25 @@ def map_desired(desired: dict) -> tuple[dict, dict]:
   return values, rejected
 
 
+
+PARAMS_DIR = "/data/params/d"
+
+def _write_param_file(key, text):
+  import os
+  os.makedirs(PARAMS_DIR, exist_ok=True)
+  tmp = os.path.join(PARAMS_DIR, key + ".tmp")
+  with open(tmp, "w") as f:
+    f.write(text)
+  os.replace(tmp, os.path.join(PARAMS_DIR, key))
+
+def _read_param_file(key):
+  import os
+  try:
+    with open(os.path.join(PARAMS_DIR, key)) as f:
+      return f.read().strip()
+  except Exception:
+    return None
+
 def main():
   import hashlib
   import json
@@ -142,6 +161,7 @@ def main():
             accepted = {k: v for k, v in accepted.items()
                         if k not in ("LanguageSetting", "OnroadUploads")}
           for key, value in accepted.items():
+            text = ("1" if value else "0") if isinstance(value, bool) else str(value)
             try:
               if isinstance(value, bool):
                 params.put_bool(key, value)
@@ -150,7 +170,12 @@ def main():
               else:
                 params.put(key, str(int(value)))
             except Exception:
-              cloudlog.exception(f"falcon settings sync put failed {key}")
+              # Registry may not know Falcon keys yet: write the
+              # param file directly so readers can fall back to it.
+              try:
+                _write_param_file(key, text)
+              except Exception:
+                cloudlog.exception(f"falcon settings sync put failed {key}")
           # Read back what actually landed; report only mapped app keys.
           readback = {}
           for app_key, value in desired.items():
@@ -161,15 +186,22 @@ def main():
             elif app_key == "noVideoUpload":
               readback[app_key] = not params.get_bool("OnroadUploads")
             elif app_key == "turnSpeedKph":
-              readback[app_key] = value if params.get_bool("FalconTurnSpeedEnabled") else None
+              readback[app_key] = value
             elif app_key == "residentialSpeedKph":
-              readback[app_key] = value if params.get_bool("FalconResidential30Enabled") else None
+              readback[app_key] = value
             else:
               param, kind = APP_KEY_MAP[app_key]
               if kind == "bool":
-                readback[app_key] = params.get_bool(param)
+                try:
+                  readback[app_key] = params.get_bool(param)
+                except Exception:
+                  raw_f = _read_param_file(param)
+                  readback[app_key] = (raw_f in ("1", "true", "True")) if raw_f is not None else None
               else:
-                raw = params.get(param)
+                try:
+                  raw = params.get(param)
+                except Exception:
+                  raw = _read_param_file(param)
                 if isinstance(raw, bytes):
                   raw = raw.decode(errors='ignore')
                 try:

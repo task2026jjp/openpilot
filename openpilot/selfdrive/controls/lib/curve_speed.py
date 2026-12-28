@@ -51,7 +51,11 @@ class CurveSpeed:
         value = Params().get("FalconCurveSpeedOffsetKph", return_default=True)
         self._offset_kph = clamp_curve_offset_kph(value)
       except Exception:
-        self._offset_kph = CURVE_OFFSET_DEFAULT_KPH
+        try:
+          with open("/data/params/d/FalconCurveSpeedOffsetKph") as f:
+            self._offset_kph = clamp_curve_offset_kph(f.read().strip())
+        except Exception:
+          self._offset_kph = CURVE_OFFSET_DEFAULT_KPH
     return self._offset_kph
 
   def update(self, model, roll, offset_kph=None, stock_offset_enabled=True):
