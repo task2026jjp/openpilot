@@ -186,9 +186,11 @@ def main():
             elif app_key == "noVideoUpload":
               readback[app_key] = not params.get_bool("OnroadUploads")
             elif app_key == "turnSpeedKph":
-              readback[app_key] = value
+              raw_f = _read_param_file("FalconTurnSpeedEnabled" if app_key == "turnSpeedKph" else "FalconResidential30Enabled")
+              readback[app_key] = value if raw_f in ("1", "true", "True") else None
             elif app_key == "residentialSpeedKph":
-              readback[app_key] = value
+              raw_f = _read_param_file("FalconTurnSpeedEnabled" if app_key == "turnSpeedKph" else "FalconResidential30Enabled")
+              readback[app_key] = value if raw_f in ("1", "true", "True") else None
             else:
               param, kind = APP_KEY_MAP[app_key]
               if kind == "bool":

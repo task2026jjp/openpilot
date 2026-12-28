@@ -46,6 +46,13 @@ def get_cruise_accel(v_cruise, v_ego, a_cruise_prev, a_target_prev, dt, a_min=A_
 
 
 
+_FALCON_BOOL_DEFAULTS = {
+  "FalconResidential30Enabled": True, "FalconSpeedLimitLinkEnabled": True,
+  "FalconTurnSpeedEnabled": True, "FalconHillHoldEnabled": True,
+  "FalconNarrowRoadEnabled": True, "FalconStopSignEnabled": True,
+  "FalconDetectionWarnEnabled": True, "FalconLanePositionEnabled": True,
+}
+
 def _falcon_bool(key):
   try:
     from openpilot.common.params import Params
@@ -55,7 +62,7 @@ def _falcon_bool(key):
       with open(f"/data/params/d/{key}") as f:
         return f.read().strip() in ("1", "true", "True")
     except Exception:
-      raise
+      return _FALCON_BOOL_DEFAULTS.get(key, False)
 
 class LongitudinalPlanner(LongitudinalPlannerSP):
   def __init__(self, CP, CP_SP, init_v=0.0, init_a=0.0, dt=DT_MDL):
