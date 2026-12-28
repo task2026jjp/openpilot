@@ -6,7 +6,17 @@ import math
 # at or below 30 km/h is treated as a residential / living road.
 # This only caps the cruise target speed; it never raises a lower
 # driver-set speed and never commands braking by itself.
+_cache = {"t": 0.0, "v": None}
 def _read_kph():
+  import time as _time
+  now = _time.monotonic()
+  if _cache["v"] is not None and now - _cache["t"] < 1.0:
+    return _cache["v"]
+  v = _read_kph_uncached()
+  _cache["t"], _cache["v"] = now, v
+  return v
+
+def _read_kph_uncached():
   try:
     with open("/data/params/d/FalconResidentialSpeedKph") as f:
       v = int(f.read().strip())

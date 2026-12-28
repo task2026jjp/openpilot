@@ -190,6 +190,8 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"OnroadScreenOffTimerMigrated", {PERSISTENT | BACKUP, STRING, "0.0"}},
     {"OnroadUploads", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"FalconCurveSpeedOffsetKph", {PERSISTENT | BACKUP, INT, "-5"}},
+    {"FalconTurnSpeedKph", {PERSISTENT | BACKUP, INT, "20"}},
+    {"FalconResidentialSpeedKph", {PERSISTENT | BACKUP, INT, "30"}},
     {"FalconResidential30Enabled", {PERSISTENT | BACKUP, BOOL, "1"}},
     {"FalconSpeedLimitLinkEnabled", {PERSISTENT | BACKUP, BOOL, "1"}},
     {"FalconTurnSpeedEnabled", {PERSISTENT | BACKUP, BOOL, "1"}},
