@@ -56,7 +56,7 @@ class FalconPairingDialog(Widget):
         device_id = device_id.decode()
       if not device_id:
         self._drop_texture()
-        self._status = "デバイスIDがありません。連携できません"
+        self._status = "デバイスIDなし"
         self._expires_at = 0.0
         self._failed = True
         return
@@ -73,7 +73,7 @@ class FalconPairingDialog(Widget):
     except Exception:
       cloudlog.exception("Falcon QR code generation failed")
       self._drop_texture()
-      self._status = "QRコードを作成できませんでした"
+      self._status = "QR作成失敗"
       self._failed = True
 
   def _register(self, device_id: str, token: str, generation: int) -> None:
@@ -87,12 +87,12 @@ class FalconPairingDialog(Widget):
         ok = resp.status == 200
       if generation == self._generation:
         self._failed = not ok
-        self._status = "スマホアプリでQRコードを読み取ってください" if ok else "登録に失敗しました。連携できません"
+        self._status = "アプリで読み取り" if ok else "登録失敗"
     except Exception:
       cloudlog.exception("Falcon QR pairing register failed")
       if generation == self._generation:
         self._failed = True
-        self._status = "登録に失敗しました。連携できません"
+        self._status = "登録失敗"
 
   def _render(self, rect: rl.Rectangle) -> int:
     rl.clear_background(rl.Color(224, 224, 224, 255))
@@ -112,6 +112,6 @@ class FalconPairingDialog(Widget):
     if self.qr_texture is not None and remaining > 0 and not self._failed:
       status = f"{status}（{remaining // 60}:{remaining % 60:02d}）"
     rl.draw_text_ex(gui_app.font(FontWeight.NORMAL), status,
-                    rl.Vector2(tx, int(rect.y + rect.height * 0.45)), 28, 0.0, rl.BLACK)
+                    rl.Vector2(tx, int(rect.y + rect.height * 0.45)), 26, 0.0, rl.BLACK)
     self._close_btn.render(rl.Rectangle(rect.x + rect.width - 90, rect.y + 10, 80, 80))
     return 0
