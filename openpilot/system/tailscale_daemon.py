@@ -7,6 +7,7 @@ No auth keys are handled here; login state lives in /data/tailscale.
 import atexit
 import os
 import re
+import signal
 import subprocess
 import tarfile
 import time
@@ -74,6 +75,8 @@ def _kill_daemon() -> None:
 
 
 atexit.register(_kill_daemon)
+signal.signal(signal.SIGTERM, lambda *_: (_kill_daemon(), exit(0)))
+signal.signal(signal.SIGINT, lambda *_: (_kill_daemon(), exit(0)))
 
 
 def main() -> None:
@@ -93,6 +96,8 @@ def main() -> None:
       is_onroad = params.get_bool("IsOnroad")
     except Exception:
       is_onroad = True
+    if is_onroad:
+      _kill_daemon()
     if should_connect(enabled, is_onroad) and ensure_binary():
       ensure_daemon()
       try:
