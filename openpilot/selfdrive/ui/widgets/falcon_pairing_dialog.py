@@ -25,16 +25,25 @@ class FalconPairingDialog(Widget):
     self._expires_at = 0.0
     self._close_btn = IconButton(gui_app.texture("icons/close.png", 80, 80))
     self._generation = 0
+    self._closed = False
     self._failed = False
     self._close_btn.set_click_callback(self._close)
     self._generate()
 
   def _close(self) -> None:
+    if self._closed:
+      return
+    self._closed = True
     self._generation += 1
     if self.qr_texture and self.qr_texture.id != 0:
       rl.unload_texture(self.qr_texture)
     self.qr_texture = None
     gui_app.pop_widget()
+
+  def _drop_texture(self) -> None:
+    if self.qr_texture and self.qr_texture.id != 0:
+      rl.unload_texture(self.qr_texture)
+    self.qr_texture = None
 
   def _generate(self) -> None:
     self._generation += 1
@@ -46,7 +55,7 @@ class FalconPairingDialog(Widget):
       if isinstance(device_id, bytes):
         device_id = device_id.decode()
       if not device_id:
-        self.qr_texture = None
+        self._drop_texture()
         self._status = "デバイスIDがありません。連携できません"
         self._expires_at = 0.0
         self._failed = True
@@ -56,12 +65,14 @@ class FalconPairingDialog(Widget):
       if self.qr_texture and self.qr_texture.id != 0:
         rl.unload_texture(self.qr_texture)
       self.qr_texture = make_texture(payload)
+      if not self.qr_texture or self.qr_texture.id == 0:
+        raise RuntimeError("QR texture creation failed")
       self._expires_at = time.monotonic() + TOKEN_TTL_S
       self._status = "登録中…"
       threading.Thread(target=self._register, args=(str(device_id), token, generation), daemon=True).start()
     except Exception:
       cloudlog.exception("Falcon QR code generation failed")
-      self.qr_texture = None
+      self._drop_texture()
       self._status = "QRコードを作成できませんでした"
       self._failed = True
 
@@ -85,24 +96,22 @@ class FalconPairingDialog(Widget):
 
   def _render(self, rect: rl.Rectangle) -> int:
     rl.clear_background(rl.Color(224, 224, 224, 255))
-    margin = 70
-    content = rl.Rectangle(rect.x + margin, rect.y + margin, rect.width - 2 * margin, rect.height - 2 * margin)
-    self._close_btn.render(rl.Rectangle(content.x - 20, content.y - 20, 120, 120))
-    rl.draw_text_ex(gui_app.font(FontWeight.NORMAL), "Falcon Pilot",
-                    rl.Vector2(int(content.x), int(content.y + 120)), 75, 0.0, rl.BLACK)
     remaining = int(self._expires_at - time.monotonic()) if self._expires_at else 0
-    if self.qr_texture is not None and remaining <= 0:
-      self._generate()  # expired: regenerate instead of showing a dead QR
+    if self.qr_texture is not None and remaining <= 0 and not self._failed:
+      self._generate()
       remaining = int(self._expires_at - time.monotonic()) if self._expires_at else 0
-    status = self._status
-    if self.qr_texture is not None and remaining > 0:
-      status = f"{status}（有効期限 {remaining // 60}:{remaining % 60:02d}）"
-    rl.draw_text_ex(gui_app.font(FontWeight.NORMAL), status,
-                    rl.Vector2(int(content.x), int(content.y + 220)), 48, 0.0, rl.BLACK)
-    if not self._failed and self.qr_texture and self.qr_texture.id != 0:
-      size = int(min(content.width, content.height) * 0.55)
-      x = int(content.x + (content.width - size) // 2)
-      y = int(content.y + 320)
+    # mici screen is wide and short: QR on the left, text on the right.
+    size = int(min(rect.height - 16, rect.width * 0.45))
+    if not self._failed and self.qr_texture and self.qr_texture.id != 0 and size > 0:
       rl.draw_texture_pro(self.qr_texture, rl.Rectangle(0, 0, self.qr_texture.width, self.qr_texture.height),
-                          rl.Rectangle(x, y, size, size), rl.Vector2(0, 0), 0, rl.WHITE)
+                          rl.Rectangle(rect.x + 8, rect.y + (rect.height - size) / 2, size, size), rl.Vector2(0, 0), 0, rl.WHITE)
+    tx = int(rect.x + size + 24)
+    rl.draw_text_ex(gui_app.font(FontWeight.NORMAL), "Falcon Pilot",
+                    rl.Vector2(tx, int(rect.y + rect.height * 0.18)), 40, 0.0, rl.BLACK)
+    status = self._status
+    if self.qr_texture is not None and remaining > 0 and not self._failed:
+      status = f"{status}（{remaining // 60}:{remaining % 60:02d}）"
+    rl.draw_text_ex(gui_app.font(FontWeight.NORMAL), status,
+                    rl.Vector2(tx, int(rect.y + rect.height * 0.45)), 28, 0.0, rl.BLACK)
+    self._close_btn.render(rl.Rectangle(rect.x + rect.width - 90, rect.y + 10, 80, 80))
     return 0
