@@ -55,12 +55,13 @@ def hill_hold(a_target, should_stop, v_ego, standstill, grade,
       return min(a_target, HOLD_ACCEL), True, True
     # Starting uphill: grade compensation ramps in smoothly as the
     # planner output rises through [-0.5, 0], no step discontinuity.
-    if a_target > 0:
-      return a_target, should_stop, False  # no top-up on positive output
     comp = min(G * grade, MAX_GRADE_COMP)
-    # Scale negative output toward zero: continuous everywhere,
-    # no spike at zero, never positive from assistance alone.
-    assisted = a_target * (1.0 - comp)
+    # Smooth start assistance: logistic in a_target, continuous
+    # everywhere (no zero spike), decays for large positive output.
+    # Brake floor is guaranteed by the should_stop branch above.
+    gate = 1.0 / (1.0 + math.exp(-a_target / 0.1))
+    decay = max(0.0, 1.0 - max(a_target, 0.0))
+    assisted = a_target + comp * gate * decay
     if assisted > a_target:
       return assisted, should_stop, True
   return a_target, should_stop, False
