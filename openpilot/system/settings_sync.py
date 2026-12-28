@@ -12,7 +12,7 @@ BOOL_KEYS = {
   "FalconVoiceSpeedUpEnabled", "FalconVoiceLaneChangeEnabled", "FalconVoiceLeadEnabled",
   "FalconVoiceRedLightEnabled", "FalconStopChimeEnabled", "FalconSettingSoundEnabled",
   "FalconLeadSoundEnabled", "FalconSignalLogEnabled", "FalconQrLinkEnabled",
-  "FalconLanePositionEnabled",
+  "FalconLanePositionEnabled", "FalconVoiceResidentialEnabled",
 }
 INT_KEYS = {"FalconCurveSpeedOffsetKph": (-10, 0)}
 NEVER_ON = {"FalconTrafficLightStopEnabled"}
@@ -46,3 +46,121 @@ def validate(desired: dict, is_onroad: bool) -> tuple[dict, dict]:
     else:
       rejected[key] = "not allowlisted"
   return accepted, rejected
+
+
+# --- Settings sync daemon: server -> params -> readback -------------------
+# App keys mapped to device params. Unmapped keys are rejected (not faked).
+APP_KEY_MAP = {
+  "curveSpeedOffsetKph": ("FalconCurveSpeedOffsetKph", "int"),
+  "speedLimitLink": ("FalconSpeedLimitLinkEnabled", "bool"),
+  "trafficLightLog": ("FalconSignalLogEnabled", "bool"),
+  "leadChime": ("FalconLeadSoundEnabled", "bool"),
+  "lawsonWifi": ("FalconLawsonWifiEnabled", "bool"),
+  "voiceStop": ("FalconVoiceStopEnabled", "bool"),
+  "voiceTurn": ("FalconVoiceTurnEnabled", "bool"),
+  "voiceSpeedUp": ("FalconVoiceSpeedUpEnabled", "bool"),
+  "voiceLaneChange": ("FalconVoiceLaneChangeEnabled", "bool"),
+  "voiceLead": ("FalconVoiceLeadEnabled", "bool"),
+  "voiceResidential": ("FalconVoiceResidentialEnabled", "bool"),
+}
+FN_BASE = "https://us-central1-falcon-pilot-926e7.cloudfunctions.net/"
+TOKEN_PATH = "/data/falcon_pair_token"
+
+
+def map_desired(desired: dict) -> tuple[dict, dict]:
+  """Return (param_values, rejected_app_keys)."""
+  values, rejected = {}, {}
+  for key, value in desired.items():
+    if key in APP_KEY_MAP:
+      param, kind = APP_KEY_MAP[key]
+      values[param] = value
+    elif key == "turnSpeedKph":
+      values["FalconTurnSpeedEnabled"] = isinstance(value, int) and value > 0
+    elif key == "japaneseUi":
+      values["LanguageSetting"] = "ja" if value else "en"
+    elif key == "noVideoUpload":
+      values["OnroadUploads"] = not bool(value)
+    elif key == "residentialSpeedKph":
+      values["FalconResidential30Enabled"] = isinstance(value, int) and value <= 30
+    else:
+      rejected[key] = "not mapped on device"
+  return values, rejected
+
+
+def main():
+  import hashlib
+  import json
+  import os
+  import time
+  import urllib.request
+
+  from openpilot.common.params import Params
+  from openpilot.common.swaglog import cloudlog
+
+  params = Params()
+  last_revision = -1
+  while True:
+    try:
+      device_id = params.get("DongleId", encoding="utf-8")
+      token = ""
+      if os.path.exists(TOKEN_PATH):
+        with open(TOKEN_PATH) as f:
+          token = f.read().strip()
+      if device_id and token:
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+
+        def post(name, payload):
+          req = urllib.request.Request(
+            FN_BASE + name, data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json"})
+          with urllib.request.urlopen(req, timeout=15) as r:
+            return json.loads(r.read())
+
+        data = post("qrDeviceSettingsPoll",
+                    {"deviceId": device_id, "tokenHash": token_hash})
+        revision = int(data.get("revision", 0))
+        desired = data.get("desired") or {}
+        if revision != last_revision and desired:
+          values, rejected = map_desired(desired)
+          accepted, _ = validate(
+            {k: v for k, v in values.items()
+             if k not in ("LanguageSetting", "OnroadUploads")},
+            is_onroad=False)
+          for key, value in accepted.items():
+            if isinstance(value, bool):
+              params.put_bool(key, value)
+            else:
+              params.put_int(key, int(value))
+          if "LanguageSetting" in values:
+            params.put("LanguageSetting", values["LanguageSetting"])
+          if "OnroadUploads" in values:
+            params.put_bool("OnroadUploads", bool(values["OnroadUploads"]))
+          # Read back what actually landed; report only mapped app keys.
+          readback = {}
+          for app_key, value in desired.items():
+            if app_key in rejected:
+              continue
+            if app_key == "japaneseUi":
+              readback[app_key] = params.get("LanguageSetting", encoding="utf-8") == "ja"
+            elif app_key == "noVideoUpload":
+              readback[app_key] = not params.get_bool("OnroadUploads")
+            elif app_key == "turnSpeedKph":
+              readback[app_key] = value if params.get_bool("FalconTurnSpeedEnabled") else value
+            elif app_key == "residentialSpeedKph":
+              readback[app_key] = value
+            else:
+              param, kind = APP_KEY_MAP[app_key]
+              readback[app_key] = (params.get_bool(param) if kind == "bool"
+                                   else params.get_int(param))
+          post("qrDeviceSettingsReadback",
+               {"deviceId": device_id, "tokenHash": token_hash,
+                "revision": revision, "readback": readback})
+          cloudlog.info(f"falcon settings sync rev={revision} applied={sorted(accepted)} rejected={sorted(rejected)}")
+          last_revision = revision
+    except Exception:
+      cloudlog.exception("falcon settings sync failed")
+    time.sleep(10)
+
+
+if __name__ == "__main__":
+  main()

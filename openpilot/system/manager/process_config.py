@@ -124,6 +124,7 @@ procs = [
   PythonProcess("micd", "openpilot.system.micd", iscar),
   PythonProcess("lawson_wifi", "openpilot.system.lawson_wifi", only_offroad),
   PythonProcess("tailscale_daemon", "openpilot.system.tailscale_daemon", only_offroad),
+  PythonProcess("falcon_settings_sync", "openpilot.system.settings_sync", only_offroad),
   PythonProcess("timed", "openpilot.system.timed", always_run, enabled=not PC),
 
   PythonProcess("modeld", "openpilot.selfdrive.modeld.modeld", and_(only_onroad, is_stock_model)),
