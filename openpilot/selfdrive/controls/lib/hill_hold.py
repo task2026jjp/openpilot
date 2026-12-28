@@ -28,7 +28,7 @@ def estimate_grade(xs, zs):
         if not (math.isfinite(x) and math.isfinite(z) and math.isfinite(x0) and math.isfinite(z0)):
           return None
         grade = (z - z0) / (x - x0)
-        return grade if math.isfinite(grade) and abs(grade) <= 0.25 else None
+        return max(-0.4, min(0.4, grade)) if math.isfinite(grade) else None
   except (TypeError, ValueError, IndexError):
     return None
   return None
@@ -53,7 +53,7 @@ def hill_hold(a_target, should_stop, v_ego, standstill, grade,
     return min(a_target, -max(1.0, min(G * grade * 1.5, 3.0))), True, True
 
   # Standstill flag alone is not enough: require near-zero speed too.
-  if v_ego < 0.5:
+  if v_ego < 1.5:
     if should_stop:
       return min(a_target, -max(0.5, min(G * grade * 1.2, 2.5))), True, True
     # Starting uphill: grade compensation ramps in smoothly as the
