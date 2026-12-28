@@ -58,8 +58,9 @@ def hill_hold(a_target, should_stop, v_ego, standstill, grade,
     if a_target > 0:
       return a_target, should_stop, False  # no top-up on positive output
     comp = min(G * grade, MAX_GRADE_COMP)
-    scale = min(max((a_target + 0.5) / 0.5, 0.0), 1.0)
-    assisted = min(a_target + comp * scale, comp)
+    # Scale negative output toward zero: continuous everywhere,
+    # no spike at zero, never positive from assistance alone.
+    assisted = a_target * (1.0 - comp)
     if assisted > a_target:
       return assisted, should_stop, True
   return a_target, should_stop, False
