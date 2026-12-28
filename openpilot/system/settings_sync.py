@@ -86,12 +86,14 @@ def map_desired(desired: dict) -> tuple[dict, dict]:
       values[param] = value
     elif key == "turnSpeedKph":
       values["FalconTurnSpeedEnabled"] = isinstance(value, int) and not isinstance(value, bool) and value > 0
+      values["FalconTurnSpeedKph"] = value if isinstance(value, int) and not isinstance(value, bool) else 0
     elif key == "japaneseUi" and isinstance(value, bool):
       values["LanguageSetting"] = "ja" if value else "en"
     elif key == "noVideoUpload":
       values["OnroadUploads"] = False
     elif key == "residentialSpeedKph":
       values["FalconResidential30Enabled"] = isinstance(value, int) and not isinstance(value, bool) and 0 < value <= 30
+      values["FalconResidentialSpeedKph"] = value if isinstance(value, int) and not isinstance(value, bool) else 0
     else:
       rejected[key] = "not mapped on device"
   return values, rejected
@@ -185,12 +187,12 @@ def main():
               readback[app_key] = (params.get("LanguageSetting").decode(errors='ignore') if isinstance(params.get("LanguageSetting"), bytes) else params.get("LanguageSetting")) == "ja"
             elif app_key == "noVideoUpload":
               readback[app_key] = not params.get_bool("OnroadUploads")
-            elif app_key == "turnSpeedKph":
-              raw_f = _read_param_file("FalconTurnSpeedEnabled" if app_key == "turnSpeedKph" else "FalconResidential30Enabled")
-              readback[app_key] = value if raw_f in ("1", "true", "True") else None
-            elif app_key == "residentialSpeedKph":
-              raw_f = _read_param_file("FalconTurnSpeedEnabled" if app_key == "turnSpeedKph" else "FalconResidential30Enabled")
-              readback[app_key] = value if raw_f in ("1", "true", "True") else None
+            elif app_key in ("turnSpeedKph", "residentialSpeedKph"):
+              raw_f = _read_param_file("FalconTurnSpeedKph" if app_key == "turnSpeedKph" else "FalconResidentialSpeedKph")
+              try:
+                readback[app_key] = int(raw_f) if raw_f is not None else None
+              except ValueError:
+                readback[app_key] = None
             else:
               param, kind = APP_KEY_MAP[app_key]
               if kind == "bool":
