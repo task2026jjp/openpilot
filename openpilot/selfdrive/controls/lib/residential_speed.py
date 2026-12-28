@@ -6,7 +6,15 @@ import math
 # at or below 30 km/h is treated as a residential / living road.
 # This only caps the cruise target speed; it never raises a lower
 # driver-set speed and never commands braking by itself.
-RESIDENTIAL_CAP_KPH = 30.0
+def _read_kph():
+  try:
+    with open("/data/params/d/FalconResidentialSpeedKph") as f:
+      v = int(f.read().strip())
+    return float(v) if 10 <= v <= 30 else 30.0
+  except Exception:
+    return 30.0
+
+RESIDENTIAL_CAP_KPH = _read_kph()
 KPH_TO_MS = 1000.0 / 3600.0
 RESIDENTIAL_CAP_MS = RESIDENTIAL_CAP_KPH * KPH_TO_MS
 
@@ -18,4 +26,4 @@ def residential_capped_v_cruise(v_cruise_ms, map_speed_limit_ms, map_speed_limit
     return v_cruise_ms
   if map_speed_limit_ms <= 0.0 or map_speed_limit_ms > RESIDENTIAL_CAP_MS + 0.1:
     return v_cruise_ms
-  return min(v_cruise_ms, RESIDENTIAL_CAP_MS)
+  return min(v_cruise_ms, RESIDENTIAL_CAP_MS, map_speed_limit_ms)

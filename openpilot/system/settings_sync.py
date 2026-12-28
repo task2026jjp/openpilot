@@ -14,7 +14,7 @@ BOOL_KEYS = {
   "FalconLeadSoundEnabled", "FalconSignalLogEnabled", "FalconQrLinkEnabled",
   "FalconLanePositionEnabled", "FalconVoiceResidentialEnabled",
 }
-INT_KEYS = {"FalconCurveSpeedOffsetKph": (-10, 0)}
+INT_KEYS = {"FalconCurveSpeedOffsetKph": (-10, 0), "FalconTurnSpeedKph": (5, 40), "FalconResidentialSpeedKph": (10, 30)}
 NEVER_ON = {"FalconTrafficLightStopEnabled"}
 
 
@@ -85,14 +85,14 @@ def map_desired(desired: dict) -> tuple[dict, dict]:
       param, kind = APP_KEY_MAP[key]
       values[param] = value
     elif key == "turnSpeedKph":
-      values["FalconTurnSpeedEnabled"] = isinstance(value, int) and not isinstance(value, bool) and value > 0
+      values["FalconTurnSpeedEnabled"] = isinstance(value, int) and not isinstance(value, bool) and 5 <= value <= 40
       values["FalconTurnSpeedKph"] = value if isinstance(value, int) and not isinstance(value, bool) else 0
     elif key == "japaneseUi" and isinstance(value, bool):
       values["LanguageSetting"] = "ja" if value else "en"
     elif key == "noVideoUpload":
       values["OnroadUploads"] = False
     elif key == "residentialSpeedKph":
-      values["FalconResidential30Enabled"] = isinstance(value, int) and not isinstance(value, bool) and 0 < value <= 30
+      values["FalconResidential30Enabled"] = isinstance(value, int) and not isinstance(value, bool) and 10 <= value <= 30
       values["FalconResidentialSpeedKph"] = value if isinstance(value, int) and not isinstance(value, bool) else 0
     else:
       rejected[key] = "not mapped on device"

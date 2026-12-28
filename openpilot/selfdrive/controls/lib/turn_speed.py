@@ -6,7 +6,15 @@ import math
 # highway lane change does not trigger it. This only caps the cruise
 # target speed; it never raises a lower driver-set speed and never
 # commands braking from map data alone.
-TURN_TARGET_KPH = 20.0
+def _read_kph():
+  try:
+    with open("/data/params/d/FalconTurnSpeedKph") as f:
+      v = int(f.read().strip())
+    return float(v) if 5 <= v <= 40 else 20.0
+  except Exception:
+    return 20.0
+
+TURN_TARGET_KPH = _read_kph()
 TURN_MAX_V_EGO_KPH = 60.0
 TURN_MIN_PRED_LAT_ACCEL = 1.5  # m/s^2
 KPH_TO_MS = 1000.0 / 3600.0
