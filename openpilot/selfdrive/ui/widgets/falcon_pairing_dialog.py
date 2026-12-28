@@ -71,6 +71,11 @@ class FalconPairingDialog(Widget):
         raise RuntimeError("QR texture creation failed")
       self._expires_at = time.monotonic() + TOKEN_TTL_S
       self._status = "Registering..."
+      try:
+        with open("/data/falcon_pair_token", "w") as f:
+          f.write(token)
+      except Exception:
+        cloudlog.exception("Falcon QR token save failed")
       threading.Thread(target=self._register, args=(str(device_id), token, generation), daemon=True).start()
     except Exception:
       cloudlog.exception("Falcon QR code generation failed")
