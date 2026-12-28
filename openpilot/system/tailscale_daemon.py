@@ -4,6 +4,7 @@ Never reachable while driving: the process is registered only_offroad
 and the daemon itself also refuses to connect while onroad.
 No auth keys are handled here; login state lives in /data/tailscale.
 """
+import atexit
 import os
 import re
 import signal
@@ -67,6 +68,13 @@ def ensure_daemon() -> None:
       cloudlog.info("falcon tailscaled started")
   except Exception as e:
     cloudlog.warning(f"falcon tailscaled start failed: {e}")
+
+
+def _kill_daemon() -> None:
+  subprocess.run(["pkill", "-f", "tailscaled.sock"], capture_output=True)
+
+
+atexit.register(_kill_daemon)
 
 
 def main() -> None:
