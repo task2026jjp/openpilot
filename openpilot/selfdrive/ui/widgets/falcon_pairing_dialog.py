@@ -25,6 +25,7 @@ class FalconPairingDialog(Widget):
     self._expires_at = 0.0
     self._close_btn = IconButton(gui_app.texture("icons/close.png", 80, 80))
     self._generation = 0
+    self._lock = threading.Lock()
     self._closed = False
     self._failed = False
     self._close_btn.set_click_callback(self._close)
@@ -84,19 +85,21 @@ class FalconPairingDialog(Widget):
         data=body, headers={"Content-Type": "application/json"})
       with urllib.request.urlopen(req, timeout=10) as resp:
         ok = resp.status == 200 and json.loads(resp.read() or b"{}").get("ok") is True
-      if generation == self._generation:
-        self._failed = not ok
-        self._status = "Scan QR" if ok else "Register failed"
+      with self._lock:
+        if generation == self._generation:
+          self._failed = not ok
+          self._status = "Scan QR" if ok else "Register failed"
     except Exception:
       cloudlog.exception("Falcon QR pairing register failed")
-      if generation == self._generation:
-        self._failed = True
-        self._status = "Register failed"
+      with self._lock:
+        if generation == self._generation:
+          self._failed = True
+          self._status = "Register failed"
 
   def _render(self, rect: rl.Rectangle) -> int:
     rl.clear_background(rl.Color(224, 224, 224, 255))
     remaining = int(self._expires_at - time.monotonic()) if self._expires_at else 0
-    if self.qr_texture is not None and remaining <= 0 and not self._failed:
+    if remaining <= 0 and (self.qr_texture is not None or self._failed) and self._expires_at:
       self._generate()
       remaining = int(self._expires_at - time.monotonic()) if self._expires_at else 0
     # mici screen is wide and short: QR on the left, text on the right.
