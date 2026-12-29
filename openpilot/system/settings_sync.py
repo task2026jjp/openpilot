@@ -85,15 +85,17 @@ def map_desired(desired: dict) -> tuple[dict, dict]:
       param, kind = APP_KEY_MAP[key]
       values[param] = value
     elif key == "turnSpeedKph":
-      values["FalconTurnSpeedEnabled"] = isinstance(value, int) and not isinstance(value, bool) and 5 <= value <= 40
-      values["FalconTurnSpeedKph"] = value if isinstance(value, int) and not isinstance(value, bool) else 0
+      if isinstance(value, int) and not isinstance(value, bool):
+        values["FalconTurnSpeedEnabled"] = True
+        values["FalconTurnSpeedKph"] = max(5, min(40, value))
     elif key == "japaneseUi" and isinstance(value, bool):
       values["LanguageSetting"] = "ja" if value else "en"
     elif key == "noVideoUpload":
       values["OnroadUploads"] = False
     elif key == "residentialSpeedKph":
-      values["FalconResidential30Enabled"] = isinstance(value, int) and not isinstance(value, bool) and 10 <= value <= 30
-      values["FalconResidentialSpeedKph"] = value if isinstance(value, int) and not isinstance(value, bool) else 0
+      if isinstance(value, int) and not isinstance(value, bool):
+        values["FalconResidential30Enabled"] = True
+        values["FalconResidentialSpeedKph"] = max(10, min(30, value))
     else:
       rejected[key] = "not mapped on device"
   return values, rejected
@@ -154,7 +156,7 @@ def main():
                     {"deviceId": device_id, "tokenHash": token_hash})
         revision = int(data.get("revision", 0))
         desired = data.get("desired") or {}
-        if revision != last_revision and desired:
+        if revision != last_revision or True:
           values, rejected = map_desired(desired)
           is_onroad = not params.get_bool("IsOffroad")
           accepted, validate_rejected = validate(values, is_onroad=is_onroad)
