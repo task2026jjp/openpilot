@@ -38,7 +38,9 @@ def estimate_grade(xs, zs):
 def hill_hold(a_target, should_stop, v_ego, standstill, grade,
               brake_pressed=False, gas_pressed=False, enabled=True):
   """Return (a_target, should_stop, active)."""
+  global _rollback_latched
   if not enabled or grade is None or brake_pressed or gas_pressed:
+    _rollback_latched = False
     return a_target, should_stop, False
   if not (math.isfinite(v_ego) and math.isfinite(grade)):
     return a_target, should_stop, False
@@ -50,11 +52,10 @@ def hill_hold(a_target, should_stop, v_ego, standstill, grade,
   if grade < MIN_GRADE:
     return a_target, should_stop, False
 
-  global _rollback_latched
   if -1.5 < v_ego < -0.01:
     _rollback_latched = True
   if _rollback_latched:
-    if v_ego >= 0 or gas_pressed:
+    if v_ego >= 0 or gas_pressed or grade < MIN_GRADE:
       _rollback_latched = False
     else:
       return min(a_target, -max(1.0, min(G * grade * 1.5, 4.5))), True, True
