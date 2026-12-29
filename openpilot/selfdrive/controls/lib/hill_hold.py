@@ -17,6 +17,7 @@ HOLD_ACCEL = -0.5
 ROLLBACK_ACCEL = -1.0
 MAX_GRADE_COMP = 0.8
 G = 9.81
+_rollback_latched = False
 
 
 def estimate_grade(xs, zs):
@@ -49,11 +50,17 @@ def hill_hold(a_target, should_stop, v_ego, standstill, grade,
   if grade < MIN_GRADE:
     return a_target, should_stop, False
 
-  if -1.5 < v_ego < -0.01:  # rollback only at low speed
-    return min(a_target, -max(1.0, min(G * grade * 1.5, 4.5))), True, True
+  global _rollback_latched
+  if -1.5 < v_ego < -0.01:
+    _rollback_latched = True
+  if _rollback_latched:
+    if v_ego >= 0 or gas_pressed:
+      _rollback_latched = False
+    else:
+      return min(a_target, -max(1.0, min(G * grade * 1.5, 4.5))), True, True
 
   # Standstill flag alone is not enough: require near-zero speed too.
-  if v_ego < 1.5:
+  if 0 <= v_ego < 1.5:
     if should_stop:
       fade = max(0.0, min(1.0, (1.5 - v_ego) / 0.5)) if v_ego > 1.0 else 1.0
       hold = -max(0.5, min(G * grade * 1.2, 4.0)) * fade
