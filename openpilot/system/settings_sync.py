@@ -86,16 +86,16 @@ def map_desired(desired: dict) -> tuple[dict, dict]:
       values[param] = value
     elif key == "turnSpeedKph":
       if isinstance(value, int) and not isinstance(value, bool):
-        values["FalconTurnSpeedEnabled"] = True
-        values["FalconTurnSpeedKph"] = max(5, min(40, value))
+        values["FalconTurnSpeedEnabled"] = value > 0
+        values["FalconTurnSpeedKph"] = max(5, min(40, value)) if value > 0 else 0
     elif key == "japaneseUi" and isinstance(value, bool):
       values["LanguageSetting"] = "ja" if value else "en"
     elif key == "noVideoUpload":
       values["OnroadUploads"] = False
     elif key == "residentialSpeedKph":
       if isinstance(value, int) and not isinstance(value, bool):
-        values["FalconResidential30Enabled"] = True
-        values["FalconResidentialSpeedKph"] = max(10, min(30, value))
+        values["FalconResidential30Enabled"] = value > 0
+        values["FalconResidentialSpeedKph"] = max(10, min(30, value)) if value > 0 else 0
     else:
       rejected[key] = "not mapped on device"
   return values, rejected
@@ -156,7 +156,8 @@ def main():
                     {"deviceId": device_id, "tokenHash": token_hash})
         revision = int(data.get("revision", 0))
         desired = data.get("desired") or {}
-        if revision != last_revision or True:
+        apply_now = revision != last_revision
+        if True:
           values, rejected = map_desired(desired)
           is_onroad = not params.get_bool("IsOffroad")
           accepted, validate_rejected = validate(values, is_onroad=is_onroad)
@@ -164,7 +165,7 @@ def main():
           if is_onroad:
             accepted = {k: v for k, v in accepted.items()
                         if k not in ("LanguageSetting", "OnroadUploads")}
-          for key, value in accepted.items():
+          for key, value in (accepted.items() if apply_now else []):
             text = ("1" if value else "0") if isinstance(value, bool) else str(value)
             try:
               if isinstance(value, bool):
