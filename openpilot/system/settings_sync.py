@@ -219,7 +219,7 @@ def main():
                   readback[app_key] = int(raw)
                 except (TypeError, ValueError):
                   readback[app_key] = None
-          if revision != last_readback_revision:
+          if True:  # always send readback incl deviceVersion
             post("qrDeviceSettingsReadback",
                  {"deviceId": device_id, "tokenHash": token_hash,
                   "revision": revision, "readback": readback})
