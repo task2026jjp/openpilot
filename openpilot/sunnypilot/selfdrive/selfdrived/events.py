@@ -98,6 +98,112 @@ EVENTS_SP: dict[int, dict[str, Alert | AlertCallbackType]] = {
     ET.USER_DISABLE: EngagementAlert(AudibleAlert.disengage),
   },
 
+  EventNameSP.narrowRoadWarning: {
+    ET.WARNING: Alert(
+      "狭い道・駐車車両に注意",
+      "速度を落としてください",
+      AlertStatus.normal, AlertSize.small,
+      Priority.LOW, VisualAlert.none, AudibleAlertSP.promptSingleLow, 2.),
+  },
+
+  EventNameSP.stopSignWarning: {
+    ET.WARNING: Alert(
+      "一時停止に注意",
+      "停止後はアクセルで発進してください",
+      AlertStatus.normal, AlertSize.small,
+      Priority.LOW, VisualAlert.none, AudibleAlertSP.promptSingleLow, 2.),
+  },
+
+  EventNameSP.trafficLightWarning: {
+    ET.WARNING: Alert(
+      "信号に注意",
+      "停止線で止まってください",
+      AlertStatus.normal, AlertSize.small,
+      Priority.LOW, VisualAlert.none, AudibleAlertSP.promptSingleLow, 2.),
+  },
+
+  EventNameSP.detectionWarning: {
+    ET.WARNING: Alert(
+      "前方車両・自転車・逆走に注意",
+      "周囲を確認してください",
+      AlertStatus.normal, AlertSize.small,
+      Priority.LOW, VisualAlert.none, AudibleAlertSP.promptSingleLow, 2.),
+  },
+
+  EventNameSP.lanePositionWarning: {
+    ET.WARNING: Alert(
+      "右左折前の車線位置に注意",
+      "曲がる側へ寄ってください",
+      AlertStatus.normal, AlertSize.small,
+      Priority.LOW, VisualAlert.none, AudibleAlertSP.promptSingleLow, 2.),
+  },
+
+  EventNameSP.voiceResidential: {
+    ET.WARNING: Alert(
+      "", "",
+      AlertStatus.normal, AlertSize.none,
+      Priority.LOW, VisualAlert.none, AudibleAlertSP.voiceResidential, 4.),
+  },
+
+  EventNameSP.voiceStop: {
+    ET.WARNING: Alert(
+      "", "",
+      AlertStatus.normal, AlertSize.none,
+      Priority.LOW, VisualAlert.none, AudibleAlertSP.voiceStop, 3.),
+  },
+
+  EventNameSP.voiceTurn: {
+    ET.WARNING: Alert(
+      "", "",
+      AlertStatus.normal, AlertSize.none,
+      Priority.LOW, VisualAlert.none, AudibleAlertSP.voiceTurn, 3.5),
+  },
+
+  EventNameSP.voiceSpeedUp: {
+    ET.WARNING: Alert(
+      "", "",
+      AlertStatus.normal, AlertSize.none,
+      Priority.LOW, VisualAlert.none, AudibleAlertSP.voiceSpeedUp, 4.5),
+  },
+
+  EventNameSP.voiceLaneChange: {
+    ET.WARNING: Alert(
+      "", "",
+      AlertStatus.normal, AlertSize.none,
+      Priority.LOW, VisualAlert.none, AudibleAlertSP.voiceLaneChange, 2.5),
+  },
+
+  EventNameSP.voiceLead: {
+    ET.WARNING: Alert(
+      "", "",
+      AlertStatus.normal, AlertSize.none,
+      Priority.LOW, VisualAlert.none, AudibleAlertSP.voiceLead, 3.),
+  },
+
+  EventNameSP.chimeStop: {
+    ET.WARNING: Alert(
+      "", "",
+      AlertStatus.normal, AlertSize.none,
+      Priority.LOW, VisualAlert.none, AudibleAlertSP.chimeStop, 1.),
+  },
+
+  EventNameSP.voiceRedLight: {
+    ET.WARNING: Alert(
+      "", "",
+      AlertStatus.normal, AlertSize.none,
+      Priority.LOW, VisualAlert.none, AudibleAlertSP.voiceRedLight, 3.5),
+  },
+
+  EventNameSP.settingSound: {
+    ET.WARNING: Alert("", "", AlertStatus.normal, AlertSize.none,
+      Priority.LOW, VisualAlert.none, AudibleAlertSP.settingSound, 1.),
+  },
+
+  EventNameSP.leadSound: {
+    ET.WARNING: Alert("", "", AlertStatus.normal, AlertSize.none,
+      Priority.LOW, VisualAlert.none, AudibleAlertSP.leadSound, 1.),
+  },
+
   EventNameSP.manualSteeringRequired: {
     ET.USER_DISABLE: Alert(
       "Automatic Lane Centering is OFF",

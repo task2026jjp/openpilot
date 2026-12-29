@@ -5,6 +5,8 @@ This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
 
+import math
+
 from openpilot.cereal import messaging, custom
 from opendbc.car import structs
 from openpilot.common.constants import CV
@@ -22,11 +24,24 @@ LongitudinalPlanSource = custom.LongitudinalPlanSP.LongitudinalPlanSource
 
 
 class NoCurveSpeed:
+  v_target_cap = None
+
   def reset(self):
     pass
 
-  def update(self, model, roll) -> float:
+  def update(self, model, roll, **kwargs) -> float:
     return 0.0
+
+
+def _finite(value, fallback=0.0):
+  """Finite float or fallback; bool/NaN/inf/garbage never pass through."""
+  if isinstance(value, bool):
+    return fallback
+  try:
+    value = float(value)
+  except (TypeError, ValueError, OverflowError):
+    return fallback
+  return value if math.isfinite(value) else fallback
 
 
 class LongitudinalPlannerSP:
@@ -58,7 +73,7 @@ class LongitudinalPlannerSP:
 
   def update_targets(self, sm: messaging.SubMaster, v_ego: float, a_ego: float, v_cruise: float) -> tuple[float, float]:
     CS = sm['carState']
-    v_cruise_cluster_kph = min(CS.vCruiseCluster, V_CRUISE_MAX)
+    v_cruise_cluster_kph = min(max(_finite(CS.vCruiseCluster), 0.0), V_CRUISE_MAX)
     v_cruise_cluster = v_cruise_cluster_kph * CV.KPH_TO_MS
 
     long_enabled = sm['carControl'].enabled
@@ -75,22 +90,37 @@ class LongitudinalPlannerSP:
     self.sla.update(long_enabled, long_override, v_ego, a_ego, v_cruise_cluster, self.resolver.speed_limit,
                     self.resolver.speed_limit_final_last, has_speed_limit, self.resolver.distance, self.events_sp)
 
-    targets = {
+    # A non-finite v_target must never win (or poison) the min()
+    # selection: NaN comparisons are all False, so an unsanitized
+    # NaN could be selected and published as the cruise target.
+    # Invalid targets are excluded; if none is valid, fail closed
+    # to a stopped target with braking accel.
+    raw_targets = {
       LongitudinalPlanSource.cruise: (v_cruise, a_ego),
       LongitudinalPlanSource.sccVision: (self.scc.vision.output_v_target, self.scc.vision.output_a_target),
       LongitudinalPlanSource.sccMap: (self.scc.map.output_v_target, self.scc.map.output_a_target),
       LongitudinalPlanSource.speedLimitAssist: (self.sla.output_v_target, self.sla.output_a_target),
     }
-
+    targets = {}
+    for source, (v_target, a_target) in raw_targets.items():
+      v_target = _finite(v_target, fallback=None)
+      if v_target is not None:
+        targets[source] = (max(0.0, v_target), _finite(a_target, fallback=-0.5))
+    if not targets:
+      self.source = LongitudinalPlanSource.cruise
+      self.output_v_target, self.output_a_target = 0.0, -0.5
+      return self.output_v_target, self.output_a_target
     self.source = min(targets, key=lambda k: targets[k][0])
     self.output_v_target, self.output_a_target = targets[self.source]
     return self.output_v_target, self.output_a_target
 
   def _update_curve_speed(self) -> None:
-    # with Smart Cruise Control vision on, curve slowdown is its job, not upstream's e2e curve offset
-    scc_curves = self.scc.vision.enabled and self.openpilot_longitudinal
-    if scc_curves != isinstance(self.curve_speed, NoCurveSpeed):
-      self.curve_speed = NoCurveSpeed() if scc_curves else CurveSpeed(self.dt)
+    # with Smart Cruise Control vision on, stock curve slowdown is its job,
+    # but the FalconPilot curve correction (item 3) stays connected.
+    scc_curves = self.scc.vision.enabled is True and self.openpilot_longitudinal is True
+    self.curve_stock_enabled = not scc_curves
+    if isinstance(getattr(self, 'curve_speed', None), NoCurveSpeed):
+      self.curve_speed = CurveSpeed(self.dt)
 
   def update(self, sm: messaging.SubMaster) -> None:
     self._update_curve_speed()
@@ -105,8 +135,8 @@ class LongitudinalPlannerSP:
 
     longitudinalPlanSP = plan_sp_send.longitudinalPlanSP
     longitudinalPlanSP.longitudinalPlanSource = self.source
-    longitudinalPlanSP.vTarget = float(self.output_v_target)
-    longitudinalPlanSP.aTarget = float(self.output_a_target)
+    longitudinalPlanSP.vTarget = _finite(self.output_v_target)
+    longitudinalPlanSP.aTarget = _finite(self.output_a_target, fallback=-0.5)
     longitudinalPlanSP.events = self.events_sp.to_msg()
 
     # Smart Cruise Control
@@ -114,42 +144,42 @@ class LongitudinalPlannerSP:
     # Vision Control
     sccVision = smartCruiseControl.vision
     sccVision.state = self.scc.vision.state
-    sccVision.vTarget = float(self.scc.vision.output_v_target)
-    sccVision.aTarget = float(self.scc.vision.output_a_target)
-    sccVision.currentLateralAccel = float(self.scc.vision.current_lat_acc)
-    sccVision.maxPredictedLateralAccel = float(self.scc.vision.max_pred_lat_acc)
-    sccVision.enabled = self.scc.vision.is_enabled
-    sccVision.active = self.scc.vision.is_active
+    sccVision.vTarget = _finite(self.scc.vision.output_v_target)
+    sccVision.aTarget = _finite(self.scc.vision.output_a_target, fallback=-0.5)
+    sccVision.currentLateralAccel = _finite(self.scc.vision.current_lat_acc)
+    sccVision.maxPredictedLateralAccel = _finite(self.scc.vision.max_pred_lat_acc)
+    sccVision.enabled = self.scc.vision.is_enabled is True
+    sccVision.active = self.scc.vision.is_active is True
     # Map Control
     sccMap = smartCruiseControl.map
     sccMap.state = self.scc.map.state
-    sccMap.vTarget = float(self.scc.map.output_v_target)
-    sccMap.aTarget = float(self.scc.map.output_a_target)
-    sccMap.enabled = self.scc.map.is_enabled
-    sccMap.active = self.scc.map.is_active
+    sccMap.vTarget = _finite(self.scc.map.output_v_target)
+    sccMap.aTarget = _finite(self.scc.map.output_a_target, fallback=-0.5)
+    sccMap.enabled = self.scc.map.is_enabled is True
+    sccMap.active = self.scc.map.is_active is True
 
     # Speed Limit
     speedLimit = longitudinalPlanSP.speedLimit
     resolver = speedLimit.resolver
-    resolver.speedLimit = float(self.resolver.speed_limit)
-    resolver.speedLimitLast = float(self.resolver.speed_limit_last)
-    resolver.speedLimitFinal = float(self.resolver.speed_limit_final)
-    resolver.speedLimitFinalLast = float(self.resolver.speed_limit_final_last)
-    resolver.speedLimitValid = self.resolver.speed_limit_valid
-    resolver.speedLimitLastValid = self.resolver.speed_limit_last_valid
-    resolver.speedLimitOffset = float(self.resolver.speed_limit_offset)
-    resolver.distToSpeedLimit = float(self.resolver.distance)
+    resolver.speedLimit = _finite(self.resolver.speed_limit)
+    resolver.speedLimitLast = _finite(self.resolver.speed_limit_last)
+    resolver.speedLimitFinal = _finite(self.resolver.speed_limit_final)
+    resolver.speedLimitFinalLast = _finite(self.resolver.speed_limit_final_last)
+    resolver.speedLimitValid = self.resolver.speed_limit_valid is True
+    resolver.speedLimitLastValid = self.resolver.speed_limit_last_valid is True
+    resolver.speedLimitOffset = _finite(self.resolver.speed_limit_offset)
+    resolver.distToSpeedLimit = _finite(self.resolver.distance)
     resolver.source = self.resolver.source
     assist = speedLimit.assist
     assist.state = self.sla.state
-    assist.enabled = self.sla.is_enabled
-    assist.active = self.sla.is_active
-    assist.vTarget = float(self.sla.output_v_target)
-    assist.aTarget = float(self.sla.output_a_target)
+    assist.enabled = self.sla.is_enabled is True
+    assist.active = self.sla.is_active is True
+    assist.vTarget = _finite(self.sla.output_v_target)
+    assist.aTarget = _finite(self.sla.output_a_target, fallback=-0.5)
 
     # E2E Alerts
     e2eAlerts = longitudinalPlanSP.e2eAlerts
-    e2eAlerts.greenLightAlert = self.e2e_alerts_helper.green_light_alert
-    e2eAlerts.leadDepartAlert = self.e2e_alerts_helper.lead_depart_alert
+    e2eAlerts.greenLightAlert = self.e2e_alerts_helper.green_light_alert is True
+    e2eAlerts.leadDepartAlert = self.e2e_alerts_helper.lead_depart_alert is True
 
     pm.send('longitudinalPlanSP', plan_sp_send)

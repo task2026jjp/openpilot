@@ -11,7 +11,7 @@ from openpilot.common.realtime import DT_MDL
 from openpilot.common.test import OpenpilotTestCase
 
 from openpilot.selfdrive.controls.lib.curve_speed import CurveSpeed
-from openpilot.sunnypilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlannerSP, NoCurveSpeed
+from openpilot.sunnypilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlannerSP
 
 
 def _planner(vision_enabled: bool, openpilot_longitudinal: bool):
@@ -20,11 +20,15 @@ def _planner(vision_enabled: bool, openpilot_longitudinal: bool):
 
 
 class TestCurveSpeedSwap(OpenpilotTestCase):
-  @parameterized.expand([(True, True, NoCurveSpeed), (True, False, CurveSpeed), (False, True, CurveSpeed), (False, False, CurveSpeed)])
-  def test_swap(self, vision_enabled, openpilot_longitudinal, expected):
+  # FalconPilot item 3: the Falcon curve correction stays connected
+  # even with SCC vision on; only the stock accel offset is disabled
+  # (curve_stock_enabled=False) so the two do not double-slow.
+  @parameterized.expand([(True, True, False), (True, False, True), (False, True, True), (False, False, True)])
+  def test_swap(self, vision_enabled, openpilot_longitudinal, stock_enabled):
     planner = _planner(vision_enabled, openpilot_longitudinal)
     LongitudinalPlannerSP._update_curve_speed(planner)
-    self.assertIsInstance(planner.curve_speed, expected)
+    self.assertIsInstance(planner.curve_speed, CurveSpeed)
+    self.assertEqual(planner.curve_stock_enabled, stock_enabled)
 
   def test_no_offset_when_scc_vision_on(self):
     planner = _planner(True, True)

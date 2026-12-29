@@ -50,11 +50,11 @@ msgstr "<br><br>ステアリング遅延のキャリブレーションは{}%完�
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "A driver assistance system is not a self-driving car."
-msgstr ""
+msgstr "運転支援システムは自動運転車ではありません。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "A green border will appear around the screen whenever openpilot is engaged."
-msgstr ""
+msgstr "openpilotが有効な間、画面の周囲に緑の枠が表示されます。"
 
 #: openpilot/selfdrive/ui/widgets/ssh_key.py
 msgid "ADD"
@@ -70,7 +70,7 @@ msgstr "過度な作動を承認"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Adjust the Max Speed"
-msgstr ""
+msgstr "最高速度を調整"
 
 #: openpilot/system/ui/widgets/network.py
 msgid "Advanced"
@@ -86,7 +86,7 @@ msgstr "同意する"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Alongside this path, lane lines are displayed in white and road edges are displayed in red."
-msgstr ""
+msgstr "この経路に沿って、車線は白、道路の端は赤で表示されます。"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
 msgid "Always-On Driver Monitoring"
@@ -110,7 +110,7 @@ msgstr "本当にアンインストールしますか？"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Avoid construction barriers, cones, or pedestrians."
-msgstr ""
+msgstr "工事用バリア、コーン、歩行者を避けること。"
 
 #: openpilot/selfdrive/ui/layouts/onboarding.py
 #: openpilot/selfdrive/ui/layouts/training_guide.py
@@ -124,11 +124,11 @@ msgstr "connect.comma.aiで comma prime に加入"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Before we continue, please confirm the following:"
-msgstr ""
+msgstr "続ける前に、以下を確認してください："
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Begin Training"
-msgstr ""
+msgstr "トレーニング開始"
 
 #: openpilot/selfdrive/ui/widgets/pairing_dialog.py
 msgid "Bookmark connect.comma.ai to your home screen to use it like an app"
@@ -136,7 +136,7 @@ msgstr "connect.comma.aiをホーム画面に追加してアプリのように�
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Both steering and distance to the lead car will be managed by openpilot until the brake pedal is pressed to disengage."
-msgstr ""
+msgstr "ブレーキペダルを踏んで解除するまで、操舵と先行車との車間距離の両方をopenpilotが管理します。"
 
 #: openpilot/selfdrive/ui/layouts/settings/device.py
 msgid "CHANGE"
@@ -172,15 +172,15 @@ msgstr "言語を変更"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Change lanes with driver assistance."
-msgstr ""
+msgstr "運転支援で車線変更すること。"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
 msgid "Changing this setting will restart sunnypilot if the car is powered on."
-msgstr ""
+msgstr "車の電源が入っている場合、この設定を変更するとsunnypilotが再起動します。"
 
 #: openpilot/system/ui/sunnypilot/widgets/sunnylink_pairing_dialog.py
 msgid "Choose your sponsorship tier and confirm your support"
-msgstr ""
+msgstr "スポンサー区分を選んで支援を確認してください"
 
 #: openpilot/selfdrive/ui/widgets/pairing_dialog.py
 msgid "Click \"add new device\" and scan the QR code on the right"
@@ -192,7 +192,7 @@ msgstr "閉じる"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Congratulations! You have completed openpilot training."
-msgstr ""
+msgstr "おめでとうございます！openpilotトレーニングを完了しました。"
 
 #: openpilot/selfdrive/ui/layouts/settings/software.py
 msgid "Current Version"
@@ -208,11 +208,11 @@ msgstr "拒否する"
 
 #: openpilot/selfdrive/ui/layouts/onboarding.py
 msgid "Decline, uninstall sunnypilot"
-msgstr ""
+msgstr "同意しない、sunnypilotをアンインストール"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Determine a path to drive."
-msgstr ""
+msgstr "走行経路を判断すること。"
 
 #: openpilot/selfdrive/ui/layouts/settings/settings.py
 msgid "Developer"
@@ -228,7 +228,7 @@ msgstr "アクセルで解除"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Disengage openpilot"
-msgstr ""
+msgstr "openpilotを解除"
 
 #: openpilot/selfdrive/ui/layouts/settings/device.py
 msgid "Disengage to Power Off"
@@ -248,7 +248,7 @@ msgstr "速度をmphではなくkm/hで表示します。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Distracted Driving"
-msgstr ""
+msgstr "脇見運転"
 
 #: openpilot/selfdrive/ui/layouts/settings/device.py
 msgid "Dongle ID"
@@ -264,11 +264,11 @@ msgstr "ドライバーカメラ"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Driver Distracted"
-msgstr ""
+msgstr "ドライバーの注意散漫"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Driver Monitoring"
-msgstr ""
+msgstr "ドライバーモニタリング"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
 msgid "Driving Personality"
@@ -288,7 +288,7 @@ msgstr "ETH"
 
 #: openpilot/system/ui/sunnypilot/widgets/sunnylink_pairing_dialog.py
 msgid "Early Access: Become a sunnypilot Sponsor"
-msgstr ""
+msgstr "早期アクセス：sunnypilotスポンサーになる"
 
 #: openpilot/selfdrive/ui/layouts/settings/developer.py
 msgid "Enable"
@@ -316,15 +316,15 @@ msgstr "テザリングを有効化"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
 msgid "Enable driver monitoring even when sunnypilot is not engaged."
-msgstr ""
+msgstr "sunnypilotが有効でないときもドライバーモニタリングを有効にする。"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
 msgid "Enable sunnypilot"
-msgstr ""
+msgstr "sunnypilotを有効化"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Engage openpilot"
-msgstr ""
+msgstr "openpilotを有効化"
 
 #: openpilot/system/ui/widgets/network.py
 msgid "Enter APN"
@@ -344,7 +344,7 @@ msgstr "パスワードを入力"
 
 #: openpilot/system/ui/sunnypilot/widgets/tree_dialog.py
 msgid "Enter search query"
-msgstr ""
+msgstr "検索語を入力"
 
 #: openpilot/selfdrive/ui/widgets/ssh_key.py
 msgid "Enter your GitHub username"
@@ -364,7 +364,7 @@ msgstr "セットアップを完了"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Finish Training"
-msgstr ""
+msgstr "トレーニング終了"
 
 #: openpilot/selfdrive/ui/layouts/settings/settings.py
 msgid "Firehose"
@@ -377,7 +377,7 @@ msgstr "Firehoseモード"
 
 #: openpilot/system/ui/sunnypilot/widgets/sunnylink_pairing_dialog.py
 msgid "Follow the prompts to complete the pairing process"
-msgstr ""
+msgstr "画面の指示に従ってペアリングを完了してください"
 
 #: openpilot/system/ui/widgets/network.py
 msgid "Forget"
@@ -401,7 +401,7 @@ msgstr "高温"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Help improve driver monitoring by including your driving data in the training data set."
-msgstr ""
+msgstr "運転データをトレーニングデータセットに含めて、ドライバーモニタリングの改善に協力してください。"
 
 #: openpilot/system/ui/widgets/network.py
 msgid "Hidden Network"
@@ -409,27 +409,27 @@ msgstr "非公開ネットワーク"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "How to change lanes with openpilot"
-msgstr ""
+msgstr "openpilotでの車線変更方法"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "How to disengage openpilot"
-msgstr ""
+msgstr "openpilotの解除方法"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "How to engage and control openpilot"
-msgstr ""
+msgstr "openpilotの有効化と操作方法"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "I will be ready to take over at any time!"
-msgstr ""
+msgstr "いつでも運転を引き継げるようにします！"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "I will be ready to take over at any time."
-msgstr ""
+msgstr "いつでも運転を引き継げるようにします。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "I will keep my eyes on the road."
-msgstr ""
+msgstr "道路から目を離しません。"
 
 #: openpilot/selfdrive/ui/layouts/settings/software.py
 msgid "INSTALL"
@@ -441,35 +441,35 @@ msgstr "IPアドレス"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "If no triangle is present, your car may be using its stock ACC system, and some openpilot features may not be available."
-msgstr ""
+msgstr "三角形が表示されない場合、車両標準のACCシステムを使用している可能性があり、openpilotの一部機能が使えない場合があります。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "If openpilot senses that your eyes aren't on the road, the system will go through a series of alerts and actions."
-msgstr ""
+msgstr "openpilotが道路を見ていないと判断した場合、システムは一連の警告と動作を行います。"
 
 #: openpilot/system/ui/sunnypilot/widgets/sunnylink_pairing_dialog.py
 msgid "If sponsorship status was not updated, please contact a moderator on the community forum at https://community.sunnypilot.ai"
-msgstr ""
+msgstr "スポンサー状態が更新されない場合は、コミュニティフォーラム https://community.sunnypilot.ai のモデレーターへ連絡してください"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "If the problem persists, the system will begin decelerating the vehicle."
-msgstr ""
+msgstr "問題が続く場合、システムは車両を減速し始めます。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "If you are distracted, openpilot will show alerts of increasing severity, and you will be locked out from engaging."
-msgstr ""
+msgstr "注意が散漫な場合、openpilotは段階的に強い警告を表示し、有効化できなくなります。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "If you are traveling above 20 mph (32 km/h), openpilot can perform a lane change."
-msgstr ""
+msgstr "20 mph（32 km/h）を超えて走行している場合、openpilotは車線変更できます。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Improve Driver Monitoring"
-msgstr ""
+msgstr "ドライバーモニタリングを改善"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
 msgid "Initial Max Speed"
-msgstr ""
+msgstr "初期最高速度"
 
 #: openpilot/selfdrive/ui/layouts/settings/software.py
 msgid "Install Update"
@@ -477,7 +477,7 @@ msgstr "アップデートをインストール"
 
 #: openpilot/system/ui/sunnypilot/widgets/sunnylink_pairing_dialog.py
 msgid "Join our Community Forum at https://community.sunnypilot.ai and reach out to a moderator if you have issues"
-msgstr ""
+msgstr "コミュニティフォーラム https://community.sunnypilot.ai に参加し、問題があればモデレーターへ連絡してください"
 
 #: openpilot/selfdrive/ui/layouts/settings/developer.py
 msgid "Joystick Debug Mode"
@@ -485,11 +485,11 @@ msgstr "ジョイスティックデバッグモード"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Keep in mind that it is not capable of checking if a lane change is safe. This is your job."
-msgstr ""
+msgstr "車線変更が安全かどうかを確認する能力はありません。それはあなたの役目です。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Keep in mind that openpilot will not recognize certain scenarios including construction zones, close cut-ins, or pedestrians."
-msgstr ""
+msgstr "openpilotは、工事区間、接近した割り込み、歩行者など、一部の状況を認識できないことに注意してください。"
 
 #: openpilot/selfdrive/ui/widgets/ssh_key.py
 msgid "LOADING"
@@ -501,19 +501,19 @@ msgstr "LTE"
 
 #: openpilot/selfdrive/ui/layouts/settings/developer.py
 msgid "Lateral Maneuver Mode"
-msgstr ""
+msgstr "横方向マニューバモード"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Let's review the functionality and limitations of openpilot before getting started."
-msgstr ""
+msgstr "始める前に、openpilotの機能と制限を確認しましょう。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Let's review. openpilot can:"
-msgstr ""
+msgstr "確認しましょう。openpilotができること："
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Limited Features"
-msgstr ""
+msgstr "制限された機能"
 
 #: openpilot/selfdrive/ui/layouts/settings/developer.py
 msgid "Longitudinal Maneuver Mode"
@@ -526,11 +526,11 @@ msgstr "最大"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Maintain a maximum speed."
-msgstr ""
+msgstr "最高速度を維持すること。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Maintain a safe distance from a lead car."
-msgstr ""
+msgstr "先行車との安全な車間距離を維持すること。"
 
 #: openpilot/selfdrive/ui/widgets/setup.py
 msgid "Maximize your training data uploads to improve openpilot's driving models."
@@ -550,7 +550,7 @@ msgstr "ネットワーク"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "No"
-msgstr ""
+msgstr "いいえ"
 
 #: openpilot/selfdrive/ui/widgets/ssh_key.py
 msgid "No SSH keys found for user '{}'"
@@ -575,7 +575,7 @@ msgstr "オンライン"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Once initiated, openpilot will change lanes regardless if another vehicle is present."
-msgstr ""
+msgstr "開始すると、他の車両がいてもopenpilotは車線変更します。"
 
 #: openpilot/selfdrive/ui/widgets/setup.py
 msgid "Open"
@@ -607,7 +607,7 @@ msgstr "デバイスをペアリング"
 
 #: openpilot/system/ui/sunnypilot/widgets/sunnylink_pairing_dialog.py
 msgid "Pair your GitHub account"
-msgstr ""
+msgstr "GitHubアカウントをペアリング"
 
 #: openpilot/selfdrive/ui/widgets/pairing_dialog.py
 msgid "Pair your device to your comma account"
@@ -620,11 +620,11 @@ msgstr "デバイスを comma connect（connect.comma.ai）とペアリングし
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Pay Attention"
-msgstr ""
+msgstr "注意してください"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Perform Lane Change"
-msgstr ""
+msgstr "車線変更を実行"
 
 #: openpilot/selfdrive/ui/widgets/setup.py
 msgid "Please connect to Wi-Fi to complete initial pairing"
@@ -636,7 +636,7 @@ msgstr "電源オフ"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Press + or - on your cruise control inputs to adjust the max speed shown in the upper left corner."
-msgstr ""
+msgstr "クルーズコントロールの＋または－を押して、左上に表示される最高速度を調整してください。"
 
 #: openpilot/system/ui/widgets/network.py
 msgid "Prevent large data uploads when on a metered Wi-Fi connection"
@@ -668,11 +668,11 @@ msgstr "確認"
 
 #: openpilot/system/ui/sunnypilot/widgets/sunnylink_pairing_dialog.py
 msgid "Re-enter the \"sunnylink\" panel to verify sponsorship status"
-msgstr ""
+msgstr "「sunnylink」パネルに再度入ってスポンサー状態を確認してください"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "React to unsafe situations like close vehicle cut-ins or road hazards."
-msgstr ""
+msgstr "接近した割り込みや道路上の危険など、安全でない状況に対応すること。"
 
 #: openpilot/selfdrive/ui/layouts/settings/device.py
 msgid "Reboot"
@@ -728,7 +728,7 @@ msgstr "キャリブレーションをリセット"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Restart"
-msgstr ""
+msgstr "再起動"
 
 #: openpilot/selfdrive/ui/layouts/settings/device.py
 msgid "Review Training Guide"
@@ -736,7 +736,7 @@ msgstr "トレーニングガイドを確認"
 
 #: openpilot/selfdrive/ui/layouts/settings/device.py
 msgid "Review the rules, features, and limitations of sunnypilot"
-msgstr ""
+msgstr "sunnypilotのルール、機能、制限を確認"
 
 #: openpilot/selfdrive/ui/layouts/settings/software.py
 msgid "SELECT"
@@ -748,11 +748,11 @@ msgstr "SSH鍵"
 
 #: openpilot/system/ui/sunnypilot/widgets/sunnylink_pairing_dialog.py
 msgid "Scan the QR code to login to your GitHub account"
-msgstr ""
+msgstr "QRコードをスキャンしてGitHubアカウントにログイン"
 
 #: openpilot/system/ui/sunnypilot/widgets/sunnylink_pairing_dialog.py
 msgid "Scan the QR code to visit sunnyhaibin's GitHub Sponsors page"
-msgstr ""
+msgstr "QRコードをスキャンしてsunnyhaibinのGitHub Sponsorsページへ"
 
 #: openpilot/system/ui/widgets/network.py
 msgid "Scanning Wi-Fi networks..."
@@ -760,11 +760,11 @@ msgstr "Wi‑Fiネットワークを検索中..."
 
 #: openpilot/system/ui/sunnypilot/widgets/tree_dialog.py
 msgid "Search"
-msgstr ""
+msgstr "検索"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "See other cars during a lane change."
-msgstr ""
+msgstr "車線変更中に他の車を見ること。"
 
 #: openpilot/system/ui/widgets/option_dialog.py
 msgid "Select"
@@ -796,7 +796,7 @@ msgstr "スタンダード"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Stay engaged while the driver is distracted."
-msgstr ""
+msgstr "ドライバーの注意が散漫な間も有効なままであること。"
 
 #: openpilot/selfdrive/ui/onroad/alert_renderer.py
 msgid "System Unresponsive"
@@ -812,35 +812,35 @@ msgstr "温度"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Tap the alert to continue"
-msgstr ""
+msgstr "警告をタップして続ける"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Tap the brake pedal to continue"
-msgstr ""
+msgstr "ブレーキペダルをタップして続ける"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Tap the driver to continue"
-msgstr ""
+msgstr "ドライバーをタップして続ける"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Tap the driving path to continue"
-msgstr ""
+msgstr "走行経路をタップして続ける"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Tap the lead car indicator"
-msgstr ""
+msgstr "先行車インジケーターをタップ"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Tap the max speed to continue"
-msgstr ""
+msgstr "最高速度をタップして続ける"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Tap the steering wheel to continue"
-msgstr ""
+msgstr "ステアリングホイールをタップして続ける"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Tap “SET” in the image to continue"
-msgstr ""
+msgstr "画像内の「SET」をタップして続ける"
 
 #: openpilot/selfdrive/ui/layouts/settings/software.py
 msgid "Target Branch"
@@ -852,39 +852,39 @@ msgstr "テザリングのパスワード"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "The Driving Path"
-msgstr ""
+msgstr "走行経路"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "The Lead Car Indicator"
-msgstr ""
+msgstr "先行車インジケーター"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "The lead car indicator is displayed as a triangle under the lead car."
-msgstr ""
+msgstr "先行車インジケーターは、先行車の下に三角形で表示されます。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "The sequence of turn signal and wheel nudge will prompt openpilot to change lanes."
-msgstr ""
+msgstr "ウインカーとハンドルの軽い操作の順序で、openpilotに車線変更を促します。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "These are usually located on the steering wheel or on a control lever near the steering column."
-msgstr ""
+msgstr "これらは通常、ステアリングホイールまたはステアリングコラム近くのレバーにあります。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "This guide can be replayed at any time from the device settings."
-msgstr ""
+msgstr "このガイドはデバイス設定からいつでも再生できます。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "This is only a maximum, not a set speed. openpilot may drive slower for curves, the road scene, red lights, and stop signs."
-msgstr ""
+msgstr "これは上限にすぎず、設定速度ではありません。openpilotはカーブ、道路状況、赤信号、一時停止標識に応じてより遅く走行する場合があります。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "This means openpilot is designed to work with you, not without you."
-msgstr ""
+msgstr "つまりopenpilotは、あなたなしではなく、あなたと一緒に働くよう設計されています。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "To read more about openpilot, visit github.com/commaai/openpilot and join the community at discord.comma.ai."
-msgstr ""
+msgstr "openpilotについて詳しくは github.com/commaai/openpilot を参照し、discord.comma.ai のコミュニティに参加してください。"
 
 #: openpilot/selfdrive/ui/layouts/settings/settings.py
 msgid "Toggles"
@@ -944,31 +944,31 @@ msgstr "openpilotへようこそ"
 
 #: openpilot/selfdrive/ui/layouts/onboarding.py
 msgid "Welcome to sunnypilot"
-msgstr ""
+msgstr "sunnypilotへようこそ"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "What is openpilot?"
-msgstr ""
+msgstr "openpilotとは？"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
 msgid "When enabled, pressing the accelerator pedal will disengage sunnypilot."
-msgstr ""
+msgstr "有効な場合、アクセルペダルを踏むとsunnypilotが解除されます。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "When it's safe, gently nudge the steering wheel towards your desired lane."
-msgstr ""
+msgstr "安全なときに、希望する車線方向へハンドルを軽く操作してください。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "When you are ready to engage openpilot at a comfortable speed, engage the cruise control system and press “SET” to begin."
-msgstr ""
+msgstr "快適な速度でopenpilotを有効化する準備ができたら、クルーズコントロールを有効にして「SET」を押して開始してください。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "When you encounter a potentially unsafe situation or need to exit a highway, disengage openpilot by pressing the brake pedal."
-msgstr ""
+msgstr "安全でない可能性のある状況に遭遇した場合や高速道路を出る必要がある場合は、ブレーキペダルを踏んでopenpilotを解除してください。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "While openpilot is engaged, you may keep your hands on the wheel to override steering controls."
-msgstr ""
+msgstr "openpilotが有効な間、ハンドルに手を添えて操舵を上書きできます。"
 
 #: openpilot/selfdrive/ui/layouts/sidebar.py
 msgid "Wi-Fi"
@@ -980,7 +980,7 @@ msgstr "Wi‑Fiネットワーク（従量課金）"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "With openpilot engaged, turn on your signal and check your surroundings."
-msgstr ""
+msgstr "openpilotを有効にした状態で、ウインカーを出して周囲を確認してください。"
 
 #: openpilot/system/ui/widgets/network.py
 msgid "Wrong password"
@@ -988,31 +988,31 @@ msgstr "パスワードが違います"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Yes"
-msgstr ""
+msgstr "はい"
 
 #: openpilot/selfdrive/ui/layouts/onboarding.py
 msgid "You must accept the Terms of Service in order to use sunnypilot."
-msgstr ""
+msgstr "sunnypilotを使用するには利用規約に同意する必要があります。"
 
 #: openpilot/selfdrive/ui/layouts/onboarding.py
 msgid "You must accept the Terms of Service to use sunnypilot. Read the latest terms at https://sunnypilot.ai/terms before continuing."
-msgstr ""
+msgstr "sunnypilotを使用するには利用規約に同意する必要があります。続ける前に https://sunnypilot.ai/terms で最新の規約を読んでください。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "You must pay attention at all times."
-msgstr ""
+msgstr "常に注意を払う必要があります。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "You must stay alert and be ready to retake control of the vehicle at all times."
-msgstr ""
+msgstr "常に警戒し、いつでも車両の制御を取り戻せるようにしてください。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Your attention is required at all times to drive with openpilot."
-msgstr ""
+msgstr "openpilotで運転するには、常に注意が必要です。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Your preference can be changed at any time in Settings. Would you like to share your data?"
-msgstr ""
+msgstr "設定はいつでも変更できます。データを共有しますか？"
 
 #: openpilot/selfdrive/ui/onroad/cabin_camera_dialog.py
 msgid "camera starting"
@@ -1083,27 +1083,27 @@ msgstr "今"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "openpilot can detect 2 cars simultaneously. The second triangle will appear when a cut-in is detected."
-msgstr ""
+msgstr "openpilotは同時に2台の車を検知できます。割り込みが検知されると2つ目の三角形が表示されます。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "openpilot cannot:"
-msgstr ""
+msgstr "openpilotができないこと："
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "openpilot is an advanced driver assistance system."
-msgstr ""
+msgstr "openpilotは高度な運転支援システムです。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "openpilot is controlled using your car's cruise control inputs."
-msgstr ""
+msgstr "openpilotは車のクルーズコントロール入力で操作します。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "openpilot monitors your awareness through the device's driver-facing camera."
-msgstr ""
+msgstr "openpilotはデバイスのドライバー向けカメラで注意状態を監視します。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "openpilot uses the road-facing camera to plan the best path to drive."
-msgstr ""
+msgstr "openpilotは前方カメラを使って最適な走行経路を計画します。"
 
 #: openpilot/selfdrive/ui/layouts/settings/device.py
 msgid "right"
@@ -1111,15 +1111,15 @@ msgstr "右"
 
 #: openpilot/selfdrive/ui/layouts/settings/developer.py
 msgid "sunnypilot Longitudinal Control (Alpha)"
-msgstr ""
+msgstr "sunnypilot縦方向制御（アルファ）"
 
 #: openpilot/selfdrive/ui/onroad/alert_renderer.py
 msgid "sunnypilot Unavailable"
-msgstr ""
+msgstr "sunnypilot利用不可"
 
 #: openpilot/selfdrive/ui/layouts/settings/device.py
 msgid "sunnypilot requires the device to be mounted within 4° left or right and within 5° up or 9° down."
-msgstr ""
+msgstr "sunnypilotでは、デバイスを左右4°以内、上5°以内または下9°以内に取り付ける必要があります。"
 
 #: openpilot/system/ui/widgets/network.py
 msgid "unmetered"

@@ -26,12 +26,32 @@ UPLOAD_ATTR_VALUE = b'1'
 MAX_UPLOAD_SIZES = {
   "qlog": 25*1e6,  # can't be too restrictive here since we use qlogs to find
                    # bugs, including ones that can cause massive log sizes
-  "qcam": 5*1e6,
 }
 
 allow_sleep = bool(int(os.getenv("UPLOADER_SLEEP", "1")))
 force_wifi = os.getenv("FORCEWIFI") is not None
 fake_upload = os.getenv("FAKEUPLOAD") is not None
+
+# FalconPilot item 1: never upload video, on any path. Only logs
+# (qlog/rlog) are kept. The check runs at listing, selection, and
+# again immediately before the HTTP PUT, and symlinks are refused so
+# a file named "qlog" cannot smuggle video (or anything else) out.
+VIDEO_FILENAMES = {"qcamera.ts", "fcamera.hevc", "dcamera.hevc", "ecamera.hevc"}
+VIDEO_EXTENSIONS = (".ts", ".hevc", ".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v")
+
+def is_video_name(name: str) -> bool:
+  base = os.path.basename(str(name)).lower()
+  if base.endswith(".zst"):
+    base = base[:-4]
+  return base in VIDEO_FILENAMES or base.endswith(VIDEO_EXTENSIONS)
+
+def upload_blocked(key: str, fn: str) -> bool:
+  if is_video_name(key) or is_video_name(fn):
+    return True
+  if os.path.islink(fn) or os.path.islink(os.path.dirname(fn)):
+    return True
+  return is_video_name(os.path.realpath(fn))
+
 
 
 class FakeRequest:
@@ -53,7 +73,7 @@ def listdir_by_creation(d: str) -> list[str]:
     return []
 
   try:
-    paths = [f for f in os.listdir(d) if os.path.isdir(os.path.join(d, f))]
+    paths = [f for f in os.listdir(d) if os.path.isdir(os.path.join(d, f)) and not os.path.islink(os.path.join(d, f))]
     paths = sorted(paths, key=get_directory_sort)
     return paths
   except OSError:
@@ -63,6 +83,8 @@ def listdir_by_creation(d: str) -> list[str]:
 def clear_locks(root: str) -> None:
   for logdir in os.listdir(root):
     path = os.path.join(root, logdir)
+    if os.path.islink(path):
+      continue
     try:
       for fname in os.listdir(path):
         if fname.endswith(".lock"):
@@ -83,7 +105,7 @@ class Uploader:
     self.last_filename = ""
 
     self.immediate_folders = ["crash/", "boot/"]
-    self.immediate_priority = {"qlog": 0, "qlog.zst": 0, "qcamera.ts": 1}
+    self.immediate_priority = {"qlog": 0, "qlog.zst": 0}
 
   def list_upload_files(self, metered: bool) -> Iterator[tuple[str, str, str]]:
     r = self.params.get("AthenadRecentlyViewedRoutes")
@@ -113,20 +135,22 @@ class Uploader:
         if is_uploaded:
           continue
 
+        if upload_blocked(key, fn):
+          continue
+
         # limit uploading on metered connections
         if metered:
           dt = datetime.timedelta(hours=12)
           if logdir in self.immediate_folders and (datetime.datetime.now() - datetime.datetime.fromtimestamp(ctime)) < dt:
             continue
 
-          if name == "qcamera.ts" and not any(logdir.startswith(r.split('|')[-1]) for r in requested_routes):
-            continue
 
         yield name, key, fn
 
   def next_file_to_upload(self, metered: bool) -> tuple[str, str, str] | None:
     upload_files = list(self.list_upload_files(metered))
 
+    upload_files = [(n, k, f) for n, k, f in upload_files if not upload_blocked(k, f)]
     for name, key, fn in upload_files:
       if any(f in fn for f in self.immediate_folders):
         return name, key, fn
@@ -138,6 +162,8 @@ class Uploader:
     return None
 
   def do_upload(self, key: str, fn: str):
+    if upload_blocked(key, fn):
+      raise ValueError(f"video upload blocked: {key}")
     url_resp = self.api.get("v1.4/" + self.dongle_id + "/upload_url/", timeout=10, path=key, access_token=self.api.get_token())
     if url_resp.status_code == 412:
       return url_resp
@@ -161,6 +187,9 @@ class Uploader:
         stream.close()
 
   def upload(self, name: str, key: str, fn: str, network_type: int, metered: bool) -> bool:
+    if is_video_name(name) or upload_blocked(key, fn):
+      cloudlog.event("upload_blocked_video", key=key, fn=fn)
+      return False
     try:
       sz = os.path.getsize(fn)
     except OSError:

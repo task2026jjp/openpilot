@@ -8,6 +8,8 @@ and the image input into the neural network is not corrected for roll.
 
 import os
 import capnp
+import time
+
 import numpy as np
 from typing import NoReturn
 
@@ -45,6 +47,22 @@ else:
   PITCH_LIMITS = np.array([-0.09074112085129739, 0.17])
 YAW_LIMITS = np.array([-0.06912048084718224, 0.06912048084718235])
 DEBUG = os.getenv("DEBUG") is not None
+
+
+CAR_STATE_MAX_AGE_S = 1.0
+
+def car_state_fresh(can_valid, recv_time_s: float, now_s: float) -> bool:
+  """FalconPilot valid-chain fix: carState alive/freq measured at this
+  loop's rate misjudges a healthy 100Hz service, so judge carState by
+  canValid plus <1s silence instead. Never-received (recv_time 0),
+  future timestamps, and non-finite values are not fresh."""
+  if can_valid is not True:
+    return False
+  try:
+    age = now_s - recv_time_s
+  except TypeError:
+    return False
+  return recv_time_s > 0 and 0.0 <= age < CAR_STATE_MAX_AGE_S
 
 
 def is_calibration_valid(rpy: np.ndarray) -> bool:
@@ -287,7 +305,11 @@ def main() -> NoReturn:
     timeout = 0 if sm.frame == -1 else 100
     sm.update(timeout)
 
-    if sm.updated['cameraOdometry']:
+    # Do not accumulate calibration blocks on a stale/invalid carState:
+    # vEgo from a dead service would poison the calibration.
+    car_state_ok = car_state_fresh(bool(sm['carState'].canValid),
+                                   sm.recv_time['carState'], time.monotonic())
+    if sm.updated['cameraOdometry'] and car_state_ok:
       calibrator.handle_v_ego(sm['carState'].vEgo)
       new_rpy = calibrator.handle_cam_odom(sm['cameraOdometry'].trans,
                                            sm['cameraOdometry'].rot,
@@ -301,7 +323,8 @@ def main() -> NoReturn:
 
     # 4Hz driven by cameraOdometry
     if sm.frame % 5 == 0:
-      calibrator.send_data(pm, sm.all_checks())
+      # cameraOdometry checks unchanged; carState judged as above.
+      calibrator.send_data(pm, sm.all_checks(['cameraOdometry']) and car_state_ok)
 
 
 if __name__ == "__main__":
