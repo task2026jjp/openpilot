@@ -26,6 +26,7 @@ def estimate_grade(xs, zs):
            if math.isfinite(float(x)) and math.isfinite(float(z))]
   except (TypeError, ValueError):
     return None
+  pts = [pt for pt in pts if pt[0] <= 10.0]
   if len(pts) < 3 or pts[-1][0] - pts[0][0] < 8.0:
     return None
   n = len(pts)

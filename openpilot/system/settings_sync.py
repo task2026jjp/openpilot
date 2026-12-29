@@ -180,6 +180,11 @@ def main():
                 cloudlog.exception(f"falcon settings sync put failed {key}")
           # Read back what actually landed; report only mapped app keys.
           readback = {}
+          try:
+            gc = params.get("GitCommit")
+            readback["deviceVersion"] = gc.decode(errors='ignore') if isinstance(gc, bytes) else gc
+          except Exception:
+            readback["deviceVersion"] = None
           for app_key, value in desired.items():
             if app_key in rejected:
               continue
