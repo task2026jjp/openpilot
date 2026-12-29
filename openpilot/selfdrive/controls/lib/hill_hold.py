@@ -22,17 +22,25 @@ _rollback_latched = False
 
 def estimate_grade(xs, zs):
   try:
-    x0, z0 = float(xs[0]), float(zs[0])
-    for x, z in zip(xs, zs, strict=False):
-      x, z = float(x), float(z)
-      if x - x0 >= 8.0:
-        if not (math.isfinite(x) and math.isfinite(z) and math.isfinite(x0) and math.isfinite(z0)):
-          return None
-        grade = (z - z0) / (x - x0)
-        return max(-0.4, min(0.4, grade)) if math.isfinite(grade) else None
-  except (TypeError, ValueError, IndexError):
+    pts = [(float(x), float(z)) for x, z in zip(xs, zs, strict=False)
+           if math.isfinite(float(x)) and math.isfinite(float(z))]
+  except (TypeError, ValueError):
     return None
-  return None
+  if len(pts) < 3 or pts[-1][0] - pts[0][0] < 8.0:
+    return None
+  n = len(pts)
+  mx = sum(x for x, _ in pts) / n
+  mz = sum(z for _, z in pts) / n
+  den = sum((x - mx) ** 2 for x, _ in pts)
+  if den <= 0:
+    return None
+  grade = sum((x - mx) * (z - mz) for x, z in pts) / den
+  return max(-0.4, min(0.4, grade)) if math.isfinite(grade) else None
+
+
+def reset_hill_latch():
+  global _rollback_latched
+  _rollback_latched = False
 
 
 def hill_hold(a_target, should_stop, v_ego, standstill, grade,

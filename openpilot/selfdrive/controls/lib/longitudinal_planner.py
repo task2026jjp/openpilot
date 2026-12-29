@@ -13,7 +13,7 @@ from openpilot.selfdrive.controls.lib.curve_speed import CurveSpeed
 from openpilot.selfdrive.controls.lib.residential_speed import residential_capped_v_cruise
 from openpilot.selfdrive.controls.lib.speed_limit_link import speed_limit_capped_v_cruise
 from openpilot.selfdrive.controls.lib.turn_speed import turn_capped_v_cruise
-from openpilot.selfdrive.controls.lib.hill_hold import estimate_grade, hill_hold
+from openpilot.selfdrive.controls.lib.hill_hold import estimate_grade, hill_hold, reset_hill_latch
 from openpilot.selfdrive.controls.lib.narrow_road import narrow_road_assessment
 from openpilot.selfdrive.controls.lib.stop_sign import stop_sign_assessment
 from openpilot.selfdrive.controls.lib.signal_stop import SignalStopHold, signal_braking_allowed
@@ -273,6 +273,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     reset_state = reset_state or not v_cruise_initialized
 
     if reset_state:
+      reset_hill_latch()
       self.v_desired_filter.x = v_ego
       self.output_a_target = np.clip(sm['carState'].aEgo, ACCEL_MIN, ACCEL_MAX)
       self.a_cruise = self.output_a_target
