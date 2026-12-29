@@ -44,18 +44,20 @@ def hill_hold(a_target, should_stop, v_ego, standstill, grade,
   if not math.isfinite(a_target):
     # NaN/inf must not erase a braking request on a hill.
     if grade >= MIN_GRADE and v_ego < 0.5:
-      return -min(G * grade, 2.5), True, True
+      return -min(G * grade, 4.0), True, True
     return 0.0, should_stop, False
   if grade < MIN_GRADE:
     return a_target, should_stop, False
 
-  if v_ego < -0.05:  # rolling back uphill
-    return min(a_target, -max(1.0, min(G * grade * 1.5, 3.0))), True, True
+  if v_ego < -0.01:  # rolling back uphill
+    return min(a_target, -max(1.0, min(G * grade * 1.5, 4.5))), True, True
 
   # Standstill flag alone is not enough: require near-zero speed too.
   if v_ego < 1.5:
     if should_stop:
-      return min(a_target, -max(0.5, min(G * grade * 1.2, 2.5))), True, True
+      fade = max(0.0, min(1.0, (1.5 - v_ego) / 0.5)) if v_ego > 1.0 else 1.0
+      hold = -max(0.5, min(G * grade * 1.2, 4.0)) * fade
+      return min(a_target, hold), True, fade > 0
     # Starting uphill: grade compensation ramps in smoothly as the
     # planner output rises through [-0.5, 0], no step discontinuity.
     comp = min(G * grade, MAX_GRADE_COMP)
