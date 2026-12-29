@@ -49,7 +49,7 @@ def hill_hold(a_target, should_stop, v_ego, standstill, grade,
   if grade < MIN_GRADE:
     return a_target, should_stop, False
 
-  if v_ego < -0.01:  # rolling back uphill
+  if -1.5 < v_ego < -0.01:  # rollback only at low speed
     return min(a_target, -max(1.0, min(G * grade * 1.5, 4.5))), True, True
 
   # Standstill flag alone is not enough: require near-zero speed too.

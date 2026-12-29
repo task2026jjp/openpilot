@@ -53,6 +53,21 @@ _FALCON_BOOL_DEFAULTS = {
   "FalconDetectionWarnEnabled": True, "FalconLanePositionEnabled": True,
 }
 
+def _falcon_raw(key):
+  try:
+    with open(f"/data/params/d/{key}", "rb") as f:
+      return f.read()
+  except OSError:
+    return None
+
+
+def _falcon_int(key, default):
+  try:
+    with open(f"/data/params/d/{key}") as f:
+      return int(f.read().strip())
+  except Exception:
+    return default
+
 def _falcon_bool(key):
   try:
     from openpilot.common.params import Params
@@ -460,7 +475,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
                   "FalconSpeedLimitLinkEnabled", "FalconTurnSpeedEnabled",
                   "FalconNarrowRoadEnabled", "FalconStopSignEnabled",
                   "FalconDetectionWarnEnabled", "FalconLawsonWifiEnabled")
-          snapshot = tuple(pp.get(k) for k in keys)
+          snapshot = tuple(_falcon_raw(k) for k in keys)
           if self._params_snapshot is not None and snapshot != self._params_snapshot \
               and self._setting_sound_enabled:
             self._setting_changed_pending = True
