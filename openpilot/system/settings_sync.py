@@ -214,7 +214,7 @@ def main():
                   readback[app_key] = params.get_bool(param)
                 except Exception:
                   raw_f = _read_param_file(param)
-                  readback[app_key] = (raw_f in ("1", "true", "True")) if raw_f is not None else None
+                  readback[app_key] = (raw_f in ("1", "true", "True")) if raw_f is not None else True
               else:
                 try:
                   raw = params.get(param)
