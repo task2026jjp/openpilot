@@ -58,13 +58,24 @@ class FalconPairingDialog(Widget):
       device_id = Params().get("DongleId")
       if isinstance(device_id, bytes):
         device_id = device_id.decode()
+      if isinstance(device_id, str):
+        device_id = device_id.strip()
       if not device_id:
         self._drop_texture()
         self._status = "No device ID"
         self._expires_at = 0.0
         self._failed = True
         return
-      enabled = Params().get_bool("FalconQrLinkEnabled")
+      # The bundled libparams may not know Falcon keys yet (params_keys.h
+      # is not compiled into the prebuilt .so), so get_bool raises
+      # UnknownKeyName. That must not kill the QR: the intended default
+      # for FalconQrLinkEnabled is "1", and opening this dialog is the
+      # driver's explicit pairing action. A readable False still wins.
+      try:
+        enabled = Params().get_bool("FalconQrLinkEnabled")
+      except Exception:
+        cloudlog.warning("FalconQrLinkEnabled unreadable, using default enabled")
+        enabled = True
       payload = QrLink(str(device_id), enabled=enabled).issue()
       if not payload:
         self._drop_texture()
@@ -80,10 +91,10 @@ class FalconPairingDialog(Widget):
       self._expires_at = time.monotonic() + TOKEN_TTL_S
       self._status = "Registering..."
       threading.Thread(target=self._register, args=(str(device_id), token, generation), daemon=True).start()
-    except Exception:
+    except Exception as e:
       cloudlog.exception("Falcon QR code generation failed")
       self._drop_texture()
-      self._status = "QR failed"
+      self._status = f"QR failed: {type(e).__name__}"
       self._failed = True
       self._expires_at = time.monotonic() + 10
 
