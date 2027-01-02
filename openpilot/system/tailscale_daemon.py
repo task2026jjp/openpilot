@@ -1,11 +1,12 @@
-"""Tailscale connection, offroad only.
+"""Tailscale connection, always on.
 
-Never reachable while driving: the process is registered only_offroad
-and the daemon itself also refuses to connect while onroad. Turning
-FalconTailscaleEnabled OFF (or going onroad) actively runs
-`tailscale down` for a connection this daemon brought up, instead of
-leaving it connected. A connection the user brought up themselves is
-not torn down by this daemon.
+The process is registered always_run and the daemon keeps Tailscale
+connected onroad and offroad alike; going onroad never disconnects.
+If FalconTailscaleEnabled cannot be read (e.g. the key is missing
+from the compiled params registry), the daemon treats it as enabled.
+Only an explicit FalconTailscaleEnabled OFF actively runs
+`tailscale down` for a connection this daemon brought up. A
+connection the user brought up themselves is not torn down here.
 No auth keys are handled here; login state lives in /data/tailscale.
 """
 import json
@@ -22,9 +23,20 @@ LOGIN_URL_RE = re.compile(r"https://login\.tailscale\.com/\S+")
 SECRET_RE = re.compile(r"(tskey-[A-Za-z0-9_-]+|nodekey:\s*[^\s,;]+|privkey:\s*[^\s,;]+)")
 
 
-def should_connect(enabled: bool, is_onroad: bool) -> bool:
-  # Only explicit bools connect; unknown state fails closed.
-  return enabled is True and is_onroad is False
+def should_connect(enabled: bool) -> bool:
+  # Always connect unless explicitly disabled. Onroad/offroad state
+  # is not consulted: the connection stays up while driving too.
+  return enabled is True
+
+
+def read_enabled(params) -> bool:
+  # Unreadable FalconTailscaleEnabled (unknown key in the compiled
+  # params registry) counts as enabled, matching the intended
+  # always-on behaviour. Only a readable explicit False disables.
+  try:
+    return params.get_bool("FalconTailscaleEnabled") is not False
+  except Exception:
+    return True
 
 
 def redact(text: str) -> str:
@@ -84,11 +96,11 @@ def _backend_running(state) -> bool | None:
   return None
 
 
-def should_attempt_up(enabled: bool, is_onroad: bool, running: bool | None) -> bool:
-  # Fail closed: attempt `up` only from an explicitly stopped backend.
+def should_attempt_up(enabled: bool, running: bool | None) -> bool:
+  # Attempt `up` only from an explicitly stopped backend.
   # Running (True) needs nothing; unknown/transitional (None) must not
   # trigger `up`.
-  return should_connect(enabled, is_onroad) and running is False
+  return should_connect(enabled) and running is False
 
 
 def _is_running() -> bool | None:
@@ -109,15 +121,9 @@ def main() -> None:
   params = Params()
   we_upped = load_we_upped(params)
   while True:
-    try:
-      enabled = params.get_bool("FalconTailscaleEnabled")
-      # IsOnroad does not exist as a param; IsOffroad is the real one.
-      # Missing/false IsOffroad means "treat as onroad" (fail closed).
-      is_onroad = not params.get_bool("IsOffroad")
-    except Exception:
-      enabled, is_onroad = False, True
-    if should_connect(enabled, is_onroad):
-      if should_attempt_up(enabled, is_onroad, _is_running()):
+    enabled = read_enabled(params)
+    if should_connect(enabled):
+      if should_attempt_up(enabled, _is_running()):
         try:
           out = _tailscale("up", "--accept-dns=false", "--accept-routes=false")
           we_upped = out.returncode == 0
@@ -128,8 +134,9 @@ def main() -> None:
       # Already running without us: leave we_upped False so disabling
       # the Falcon toggle does not tear down the user's own connection.
     elif we_upped:
-      # Disabled or onroad: actually disconnect, don't just stop
-      # re-running `up` while the tunnel stays reachable.
+      # Explicitly disabled: actually disconnect, don't just stop
+      # re-running `up` while the tunnel stays reachable. Going
+      # onroad never reaches this branch.
       try:
         out = _tailscale("down", timeout=30)
         cloudlog.info(f"falcon tailscale down rc={out.returncode}")
