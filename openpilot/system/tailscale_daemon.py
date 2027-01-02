@@ -30,7 +30,9 @@ import os
 import re
 import shutil
 import subprocess
+import tarfile
 import time
+import urllib.request
 
 from openpilot.common.params import Params
 from openpilot.common.swaglog import cloudlog
@@ -119,6 +121,30 @@ _start_mode_idx = 0
 _last_child_rc = None
 
 
+
+def _download_binaries() -> bool:
+  """Install static arm64 binaries if /data/tailscale was wiped."""
+  try:
+    os.makedirs(TS_DIR, exist_ok=True)
+    url = "https://pkgs.tailscale.com/stable/tailscale_1.86.2_arm64.tgz"
+    tmp = "/tmp/tailscale.tgz"
+    urllib.request.urlretrieve(url, tmp)
+    with tarfile.open(tmp) as tf:
+      for m in tf.getmembers():
+        base = os.path.basename(m.name)
+        if base in ("tailscale", "tailscaled") and m.isfile():
+          src = tf.extractfile(m)
+          dst = os.path.join(TS_DIR, base)
+          with open(dst, "wb") as f:
+            f.write(src.read())
+          os.chmod(dst, 0o755)
+    cloudlog.warning("falcon tailscale: downloaded static binaries to " + TS_DIR)
+    return find_binary("tailscaled") is not None
+  except Exception as e:
+    cloudlog.warning(f"falcon tailscale: binary download failed: {type(e).__name__}: {redact(str(e))[:200]}")
+    return False
+
+
 def ensure_tailscaled() -> bool:
   global _tailscaled_child, _start_mode_idx, _last_child_rc
   if _tailscaled_child is not None:
@@ -131,6 +157,8 @@ def ensure_tailscaled() -> bool:
     _tailscaled_child = None
     _start_mode_idx = (_start_mode_idx + 1) % len(_START_MODES)
   tsd_bin = find_binary("tailscaled")
+  if tsd_bin is None and _download_binaries():
+    tsd_bin = find_binary("tailscaled")
   if tsd_bin is None:
     cloudlog.warning("falcon tailscale: tailscaled binary not found in "
                      + ", ".join(BIN_DIRS) + " or PATH")
@@ -140,8 +168,16 @@ def ensure_tailscaled() -> bool:
     tsd_bin, f"--state={TS_STATE}", f"--socket={TS_SOCKET}",
     "--port=41641", *extra]
   try:
-    os.makedirs(TS_DIR, exist_ok=True)
-    logf = open(TSD_LOG, "ab")
+    try:
+      os.makedirs(TS_DIR, exist_ok=True)
+      logf = open(TSD_LOG, "ab")
+    except Exception:
+      # /data/tailscale may be root-owned from manual sudo setup;
+      # never let log permission stop tailscaled itself.
+      try:
+        logf = open("/data/log/falcon_tailscaled.log", "ab")
+      except Exception:
+        logf = subprocess.DEVNULL
     _tailscaled_child = subprocess.Popen(
       cmd, stdout=logf, stderr=logf, start_new_session=True)
     cloudlog.info(f"falcon tailscale: started tailscaled mode={_start_mode_idx} "
