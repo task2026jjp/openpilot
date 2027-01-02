@@ -209,7 +209,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"FalconLawsonWifiEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"FalconQrLinkEnabled", {PERSISTENT | BACKUP, BOOL, "1"}},
     {"FalconLanePositionEnabled", {PERSISTENT | BACKUP, BOOL, "1"}},
-    {"FalconTailscaleEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},
+    {"FalconTailscaleEnabled", {PERSISTENT | BACKUP, BOOL, "1"}},
     {"FalconVoiceResidentialEnabled", {PERSISTENT | BACKUP, BOOL, "1"}},
     {"FalconSettingSoundEnabled", {PERSISTENT | BACKUP, BOOL, "1"}},
     {"FalconLeadSoundEnabled", {PERSISTENT | BACKUP, BOOL, "1"}},
