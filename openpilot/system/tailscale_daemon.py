@@ -20,6 +20,7 @@ the state reads unknown, and `up` is never attempted.
 import json
 import os
 import re
+import shutil
 import subprocess
 import time
 
@@ -98,14 +99,32 @@ TSD_BIN = TS_DIR + "/tailscaled"
 TS_STATE = TS_DIR + "/tailscaled.state"
 TS_SOCKET = TS_DIR + "/tailscaled.sock"
 
+# Binary locations seen across installs: device layout first, then
+# common system locations, then PATH. The daemon must not silently
+# give up just because the binary is not where it first looked.
+BIN_DIRS = (TS_DIR, TS_DIR + "/bin", "/usr/local/bin", "/usr/bin",
+            "/usr/sbin", "/opt/tailscale", "/home/comma/tailscale")
+
+
+def find_binary(name: str) -> str | None:
+  for d in BIN_DIRS:
+    path = os.path.join(d, name)
+    if os.path.isfile(path) and os.access(path, os.X_OK):
+      return path
+  return shutil.which(name)
+
 
 def _cli_cmd(*args):
   # Device layout first: /data/tailscale/tailscale with its own
-  # socket. Fall back to PATH/default socket only when the device
-  # binary is absent (e.g. a stock install with system Tailscale).
-  if os.path.exists(TS_BIN):
-    return [TS_BIN, f"--socket={TS_SOCKET}", *args]
-  return ["tailscale", *args]
+  # socket. A binary found elsewhere still talks to the /data
+  # socket when that socket exists (the tailscaled we start);
+  # otherwise fall back to the default socket.
+  binary = find_binary("tailscale")
+  if binary is None:
+    return ["tailscale", *args]
+  if binary.startswith(TS_DIR + "/") or os.path.exists(TS_SOCKET):
+    return [binary, f"--socket={TS_SOCKET}", *args]
+  return [binary, *args]
 
 
 def _tailscale(*args, timeout=60):
@@ -128,19 +147,22 @@ def ensure_tailscaled() -> bool:
   global _tailscaled_child
   if _tailscaled_child is not None and _tailscaled_child.poll() is None:
     return True
-  if not os.path.exists(TSD_BIN):
+  tsd_bin = find_binary("tailscaled")
+  if tsd_bin is None:
+    cloudlog.warning("falcon tailscale: tailscaled binary not found in "
+                     + ", ".join(BIN_DIRS) + " or PATH")
     return False
   try:
     os.makedirs(TS_DIR, exist_ok=True)
     _tailscaled_child = subprocess.Popen(
-      ["sudo", "-n", TSD_BIN, f"--state={TS_STATE}",
+      ["sudo", "-n", tsd_bin, f"--state={TS_STATE}",
        f"--socket={TS_SOCKET}", "--port=41641"],
       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
       start_new_session=True)
-    cloudlog.info("falcon tailscale: started tailscaled")
+    cloudlog.info(f"falcon tailscale: started tailscaled ({tsd_bin})")
     return True
   except Exception as e:
-    cloudlog.warning(f"falcon tailscale: tailscaled start failed: {type(e).__name__}")
+    cloudlog.warning(f"falcon tailscale: tailscaled start failed: {type(e).__name__}: {redact(str(e))[:200]}")
     return False
 
 
@@ -160,10 +182,11 @@ def _backend_running(state) -> bool | None:
 
 
 def should_attempt_up(enabled: bool, running: bool | None) -> bool:
-  # Attempt `up` only from an explicitly stopped backend.
-  # Running (True) needs nothing; unknown/transitional (None) must not
-  # trigger `up`.
-  return should_connect(enabled) and running is False
+  # Attempt `up` whenever enabled and not confirmed Running.
+  # Stopped (False) and unknown/transitional/unreachable (None) all
+  # retry: waiting forever on an unknown state is exactly how the
+  # tunnel stayed down after reboot. Running (True) needs nothing.
+  return should_connect(enabled) and running is not True
 
 
 def _status() -> tuple[bool | None, bool, str | None]:
@@ -206,6 +229,9 @@ def main() -> None:
         if ensure_tailscaled():
           time.sleep(3)
           running, reachable, state = _status()
+        if not reachable:
+          cloudlog.warning("falcon tailscale: status unreachable "
+                           f"(cli={_cli_cmd()[0]} socket={TS_SOCKET})")
       if state != last_state:
         cloudlog.info(f"falcon tailscale state={state} reachable={reachable}")
         last_state = state
@@ -220,9 +246,11 @@ def main() -> None:
                            "--advertise-routes=", "--advertise-exit-node=false")
           we_upped = out.returncode == 0
           store_we_upped(params, we_upped)
-          cloudlog.info(f"falcon tailscale up rc={out.returncode} {redact(out.stdout + out.stderr)[:200]}")
+          log = cloudlog.info if out.returncode == 0 else cloudlog.warning
+          log(f"falcon tailscale up rc={out.returncode} state={state} "
+              f"{redact(out.stdout + out.stderr)[:200]}")
         except Exception as e:
-          cloudlog.warning(f"falcon tailscale failed: {type(e).__name__}")
+          cloudlog.warning(f"falcon tailscale up failed: {type(e).__name__}: {redact(str(e))[:200]}")
       # Already running without us: leave we_upped False so disabling
       # the Falcon toggle does not tear down the user's own connection.
     elif we_upped:
