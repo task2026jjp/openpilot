@@ -13,6 +13,7 @@ from openpilot.selfdrive.ui.mici.widgets.button import BigButton, BigCircleButto
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigDialog, BigConfirmationDialog
 from openpilot.selfdrive.ui.mici.onroad.cabin_camera_dialog import CabinCameraDialog
 from openpilot.selfdrive.ui.mici.layouts.onboarding import TrainingGuide, TermsPage
+from openpilot.selfdrive.ui.widgets.falcon_pairing_dialog import FalconPairingDialog
 from openpilot.selfdrive.ui.layouts.settings.common import restart_needed_callback
 from openpilot.system.ui.lib.application import gui_app, MousePos
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.onboarding import ReviewTrainingGuideSP
@@ -208,9 +209,13 @@ class DeviceLayoutMici(NavScroller):
     terms_btn = BigButton("terms &\nconditions", "", gui_app.texture("icons_mici/settings/device/info.png", 64, 64))
     terms_btn.set_click_callback(lambda: gui_app.push_widget(ReviewTermsPage()))
 
+    falcon_pair_btn = BigButton("Falcon Pilot", "QR", gui_app.texture("icons_mici/settings/device/info.png", 64, 64))
+    falcon_pair_btn.set_click_callback(lambda: gui_app.push_widget(FalconPairingDialog()))
+
     self._scroller.add_widgets([
       DeviceInfoLayoutMici(),
       self._pairing_button,
+      falcon_pair_btn,
       self._metric_toggle,
       record_front,
       record_mic,
