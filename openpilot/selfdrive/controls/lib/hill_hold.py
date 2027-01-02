@@ -14,13 +14,24 @@ import math
 # act when: disabled, grade below 3% (and no stop hold to protect),
 # driver presses gas (start intent) or brake, speed is above
 # walking pace (except rollback), or longitudinal control is not
-# openpilot's (checked by the caller). All booleans are strict:
-# only True counts.
+# openpilot's (checked by the caller). Booleans accept True/1 only.
 MIN_GRADE = 0.03
 HOLD_ACCEL = -0.5
 ROLLBACK_ACCEL = -1.0
 MAX_GRADE_COMP = 0.8
 G = 9.81
+ROLLBACK_V_MS = -0.02  # any real rollback, not only < -0.1 m/s
+
+def _true(value):
+  """True for True / 1 / 1.0 / numpy integer or bool 1; garbage never counts."""
+  if value is True:
+    return True
+  if isinstance(value, (str, bytes, bytearray)):
+    return False
+  try:
+    return float(value) == 1.0 and value == 1
+  except (TypeError, ValueError, OverflowError):
+    return False
 
 
 def _num(value):
@@ -54,34 +65,54 @@ def estimate_grade(xs, zs):
 def hill_hold(a_target, should_stop, v_ego, standstill, grade,
               brake_pressed=False, gas_pressed=False, enabled=True):
   """Return (a_target, should_stop, active)."""
-  if enabled is not True or brake_pressed is True or gas_pressed is True:
+  if not _true(enabled) or _true(brake_pressed) or _true(gas_pressed):
+    # Disabled / driver override: never invent a brake request from a
+    # garbage accel; pass a neutral 0 and let the planner sanitize.
     a = _num(a_target)
-    return (HOLD_ACCEL if a is None else a), should_stop is True, False
+    return (0.0 if a is None else a), _true(should_stop), False
   a_target = _num(a_target)
   v_ego = _num(v_ego)
-  if a_target is None or v_ego is None:
-    return HOLD_ACCEL, True, True
+  # Abnormal accel/speed must not invent a brake request at speed or
+  # without stop intent (Ergo critical: a_target=NaN, v_ego=30 and
+  # a_target=1.0, v_ego=NaN both returned -0.5/should_stop). Only an
+  # existing stop intent / standstill is protected; otherwise return
+  # a neutral, non-positive accel and let the planner's invalid-plan
+  # handling decide. Unknown speed must not weaken a stronger brake.
+  stop_intent = _true(should_stop) or _true(standstill)
+  if a_target is None:
+    if stop_intent or (v_ego is not None and v_ego < 0.5):
+      return HOLD_ACCEL, True, True
+    return 0.0, False, False
+  if v_ego is None:
+    if stop_intent:
+      return min(a_target, HOLD_ACCEL), True, True
+    return min(a_target, 0.0), False, False
   grade = _num(grade)
   if grade is None:
-    # Unknown grade must not release an existing stop hold, and
-    # rollback brakes regardless of the (unknown) grade.
-    if should_stop is True and (standstill is True or v_ego < 0.5):
+    # Unknown grade must not release an existing stop hold. Rollback
+    # with unknown grade brakes only under stop intent: on flat or
+    # downhill ground (or intentional reverse) it must not intervene
+    # (Ergo high: grade=None, v_ego=-0.1, a_target=0 returned -1.0).
+    if _true(should_stop) and (_true(standstill) or v_ego < 0.5):
       return min(a_target, HOLD_ACCEL), True, True
-    if v_ego < -0.1:
+    if stop_intent and v_ego < ROLLBACK_V_MS:
       return min(a_target, ROLLBACK_ACCEL), True, True
-    return a_target, should_stop is True, False
-  if v_ego < -0.1 and grade >= MIN_GRADE:  # rolling back uphill
+    return a_target, _true(should_stop), False
+  if v_ego < ROLLBACK_V_MS and grade >= MIN_GRADE:  # rolling back uphill
     return min(a_target, ROLLBACK_ACCEL), True, True
   if grade < MIN_GRADE:
     # Still protect an existing stop hold at standstill.
-    if should_stop is True and (standstill is True or v_ego < 0.5):
+    if _true(should_stop) and (_true(standstill) or v_ego < 0.5):
       return min(a_target, HOLD_ACCEL), True, True
-    return a_target, should_stop is True, False
-  if standstill is True or v_ego < 0.5:
-    if should_stop is True:
+    return a_target, _true(should_stop), False
+  if _true(standstill) or v_ego < 0.5:
+    if _true(should_stop):
       return min(a_target, HOLD_ACCEL), True, True
     # Starting uphill: cover the hill load so it does not roll back.
     comp = min(G * grade, MAX_GRADE_COMP)
-    if -0.1 <= a_target < comp:
+    # Only top up a non-negative (move-intent) request. A braking
+    # request must NEVER be flipped into acceleration (Ergo critical:
+    # a_target=-0.05, grade=0.03 returned +0.294).
+    if 0.0 <= a_target < comp:
       return comp, False, True
-  return a_target, should_stop is True, False
+  return a_target, _true(should_stop), False

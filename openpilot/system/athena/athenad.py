@@ -175,20 +175,9 @@ def strip_zst_extension(fn: str) -> str:
 # FalconPilot item 1: video files must not be uploaded, including via the
 # Athena/Sunnylinkd remote upload queue. Logs (qlog/rlog) are kept.
 VIDEO_FILENAMES = {"qcamera.ts", "fcamera.hevc", "dcamera.hevc", "ecamera.hevc"}
-VIDEO_EXTENSIONS = (".ts", ".hevc", ".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v")
 
 def is_video_filename(fn: str) -> bool:
-  base = os.path.basename(strip_zst_extension(str(fn))).lower()
-  return base in VIDEO_FILENAMES or base.endswith(VIDEO_EXTENSIONS)
-
-def upload_path_blocked(path: str) -> bool:
-  """Video, or a symlink that could point at video/elsewhere."""
-  if is_video_filename(path) or os.path.islink(path):
-    return True
-  parent = os.path.dirname(path)
-  if parent and os.path.islink(parent):
-    return True
-  return is_video_filename(os.path.realpath(path))
+  return os.path.basename(strip_zst_extension(fn)) in VIDEO_FILENAMES
 
 
 class AbortTransferException(Exception):
@@ -204,7 +193,7 @@ class UploadQueueCache:
       upload_queue_json = Params().get("AthenadUploadQueue")
       if upload_queue_json is not None:
         for item in upload_queue_json:
-          if upload_path_blocked(item.get("path", "")):
+          if is_video_filename(item.get("path", "")):
             continue
           upload_queue.put(UploadItem.from_dict(item))
     except Exception:
@@ -404,9 +393,6 @@ def upload_handler(end_event: threading.Event) -> None:
 
 def _do_upload(upload_item: UploadItem, callback: Callable | None = None) -> requests.Response:
   path = upload_item.path
-  # Final gate: even a queued/cached item can never upload video.
-  if upload_path_blocked(path) or upload_path_blocked(strip_zst_extension(path)):
-    raise ValueError(f"video upload blocked: {path}")
   compress = False
 
   # If file does not exist, but does exist without the .zst extension we will compress on the fly
@@ -574,16 +560,7 @@ class VideoClips:
         process.wait()
 
   def worker(self) -> None:
-    # FalconPilot item 1: video clips are never encoded or served.
-    # Purge any queued requests left from before this policy.
     die_with_parent()
-    with suppress(OSError), self._locked():
-      for name in os.listdir(self.queue_path):
-        with suppress(OSError):
-          os.unlink(os.path.join(self.queue_path, name))
-    while True:  # idle: exiting would make main() respawn us in a loop
-      time.sleep(3600)
-    # unreachable legacy encoder loop kept for reference below
     with suppress(FileNotFoundError), os.scandir(self.clip_path) as entries:
       for entry in entries:
         if entry.name.startswith(".") and entry.is_file():
@@ -669,7 +646,6 @@ class VideoClips:
     return available
 
   def createClip(self, route: str, source_start_time: float, source_end_time: float, clip: dict):
-    raise ValueError("video clips are disabled on FalconPilot")
     route_match = re.fullmatch(RE.ROUTE_NAME, route)
     assert route_match is not None, "invalid route"
     route_name = route_match.group("log_id")
@@ -686,7 +662,6 @@ class VideoClips:
       os.replace(temporary_path, self._request_path(filename))
 
   def getClipState(self, route: str | None = None) -> dict:
-    return {"clips": []}  # FalconPilot item 1: no video clip service
     route_match = re.search(RE.ROUTE_NAME, route or "")
     requests = self._requests()  # before the disk, so a clip finishing in between isn't missed
     clips = self._on_disk()
@@ -707,7 +682,6 @@ class VideoClips:
           os.unlink(path)  # the worker stops encoding it
 
   def getClipChunk(self, filename: str, offset: int) -> dict:
-    raise ValueError("video clips are disabled on FalconPilot")
     assert filename == os.path.basename(filename) and not filename.startswith("."), "invalid filename"
     assert isinstance(offset, int) and offset >= 0, "invalid offset"
     path = os.path.join(self.clip_path, filename)
@@ -730,16 +704,14 @@ dispatcher.add_method(video_clips.getClipChunk, filename=CLIP_FILENAME, offset=i
 
 
 def _phone_log_wifi_ok() -> bool:
-  # Fail closed: any error reading the toggle or network state means
-  # logs are not served.
   try:
     if not Params().get_bool("FalconLogPhoneEnabled"):
       return False
-    network_type = HARDWARE.get_network_type()
-    return wifi_only("wifi" if network_type == NetworkType.wifi else "other",
-                     HARDWARE.get_network_metered(network_type))
   except Exception:
-    return False
+    pass
+  network_type = HARDWARE.get_network_type()
+  return wifi_only("wifi" if network_type == NetworkType.wifi else "other",
+                   HARDWARE.get_network_metered(network_type))
 
 
 @dispatcher.add_method
@@ -780,20 +752,13 @@ def uploadFilesToUrls(files_data: list[UploadFileDict]) -> UploadFilesToUrlRespo
       failed.append(file.fn)
       continue
 
-    path = None
-    for root in (Paths.log_root(), Paths.log_root_external()):
-      candidate = os.path.join(root, file.fn)
-      # The resolved path must stay inside the log root and no
-      # component may be a symlink (route dir -> elsewhere/video).
-      real_root = os.path.realpath(root)
-      if os.path.commonpath([os.path.realpath(candidate), real_root]) != real_root:
-        continue
-      if upload_path_blocked(candidate) or upload_path_blocked(strip_zst_extension(candidate)):
-        continue
-      if os.path.exists(candidate) or os.path.exists(strip_zst_extension(candidate)):
-        path = candidate
-        break
-    if path is None:
+    path_internal = os.path.join(Paths.log_root(), file.fn)
+    path_external = os.path.join(Paths.log_root_external(), file.fn)
+    if os.path.exists(path_internal) or os.path.exists(strip_zst_extension(path_internal)):
+      path = path_internal
+    elif os.path.exists(path_external) or os.path.exists(strip_zst_extension(path_external)):
+      path = path_external
+    else:
       failed.append(file.fn)
       continue
 

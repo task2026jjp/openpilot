@@ -103,8 +103,16 @@ class Soundd(QuietMode):
 
     self.spl_filter_weighted = FirstOrderFilter(0, 2.5, FILTER_DT, initialized=False)
 
+  @staticmethod
+  def _fallback_tone():
+    # Synthetic warning tone used when a WAV is missing/corrupt, so a
+    # warning never becomes silent just because its file is broken.
+    t = np.arange(SAMPLE_RATE // 2, dtype=np.float32) / SAMPLE_RATE
+    return (0.5 * np.sin(2 * np.pi * 880 * t)).astype(np.float32)
+
   def load_sounds(self):
     self.loaded_sounds: dict[int, np.ndarray] = {}
+    self.missing_sounds: list[str] = []
     try:
       from openpilot.selfdrive.ui.voice_assets import restore_voice_wavs
       restore_voice_wavs(BASEDIR + "/openpilot/selfdrive/assets/sounds")
@@ -112,28 +120,42 @@ class Soundd(QuietMode):
       cloudlog.exception("soundd: voice wav restore failed, continuing")
 
     # Load all sounds. A missing/corrupt file must not stop soundd
-    # or other warning sounds: skip that sound and continue.
+    # or other warning sounds, and must not become silent either:
+    # record the fault and substitute a synthetic warning tone.
     for sound in sound_list:
       filename, _, _ = sound_list[sound]
       try:
         with wave.open(BASEDIR + "/openpilot/selfdrive/assets/sounds/" + filename, 'r') as wavefile:
           if wavefile.getnchannels() != 1 or wavefile.getsampwidth() != 2 or wavefile.getframerate() != SAMPLE_RATE:
-            cloudlog.warning(f"soundd: skipping {filename}, unexpected format")
+            cloudlog.error(f"soundd: {filename} has unexpected format, using fallback tone")
+            self.missing_sounds.append(filename)
+            self.loaded_sounds[sound] = self._fallback_tone()
             continue
           length = wavefile.getnframes()
-          self.loaded_sounds[sound] = np.frombuffer(wavefile.readframes(length), dtype=np.int16).astype(np.float32) / (2**16/2)
+          data = np.frombuffer(wavefile.readframes(length), dtype=np.int16).astype(np.float32) / (2**16/2)
+          if len(data) == 0:
+            cloudlog.error(f"soundd: {filename} is empty, using fallback tone")
+            self.missing_sounds.append(filename)
+            data = self._fallback_tone()
+          self.loaded_sounds[sound] = data
       except Exception:
-        cloudlog.exception(f"soundd: failed to load {filename}, skipping")
+        cloudlog.exception(f"soundd: failed to load {filename}, using fallback tone")
+        self.missing_sounds.append(filename)
+        self.loaded_sounds[sound] = self._fallback_tone()
+    self.sound_fault = bool(self.missing_sounds)
+    if self.sound_fault:
+      cloudlog.error(f"soundd: SOUND FAULT, {len(self.missing_sounds)} sound file(s) missing/corrupt, fallback tone in use: {sorted(set(self.missing_sounds))}")
 
   def get_sound_data(self, frames): # get "frames" worth of data from the current alert sound, looping when required
 
     ret = np.zeros(frames, dtype=np.float32)
 
     if self.should_play_sound(self.current_alert):
-      num_loops = sound_list[self.current_alert][1]
+      num_loops = sound_list.get(self.current_alert, (None, None, MAX_VOLUME))[1]
       sound_data = self.loaded_sounds.get(self.current_alert)
       if sound_data is None or len(sound_data) == 0:
-        return ret
+        # Never return silence for an active alert.
+        sound_data = self._fallback_tone()
       written_frames = 0
 
       current_sound_frame = self.current_sound_frame % len(sound_data)
@@ -160,9 +182,14 @@ class Soundd(QuietMode):
     data_out[:frames, 0] = self.get_sound_data(frames)
 
   def update_alert(self, new_alert):
-    current_alert_played_once = self.current_alert == AudibleAlert.none or self.current_sound_frame >= len(self.loaded_sounds[self.current_alert])
+    # An unknown alert value must never silence the warning: treat it
+    # as an immediate system warning (fail-safe) and log the fault.
+    if new_alert != AudibleAlert.none and new_alert not in sound_list:
+      cloudlog.error(f"soundd: unknown AudibleAlert {new_alert!r}, treating as warningImmediateSystem")
+      new_alert = AudibleAlert.warningImmediateSystem
+    current_alert_played_once = self.current_alert == AudibleAlert.none or self.current_sound_frame >= len(self.loaded_sounds.get(self.current_alert, []))
     # let looping sounds finish the current loop instead of cutting off mid tone
-    if new_alert == AudibleAlert.none and self.current_alert != AudibleAlert.none and sound_list[self.current_alert][1] is None:
+    if new_alert == AudibleAlert.none and self.current_alert != AudibleAlert.none and sound_list.get(self.current_alert, (None, 1, MAX_VOLUME))[1] is None:
       if current_alert_played_once:
         self.pending_stop = True
       else:

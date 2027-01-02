@@ -82,7 +82,11 @@ class TestCurveSpeed(unittest.TestCase):
     cs.update(CURVE, 0.0, offset_kph=-10)
     low = cs.v_target_cap
     cs.update(model([0.0, 2.0], [20.0, 20.0], [0.0, 0.3]), 0.0, offset_kph=-5)
-    self.assertEqual(cs.v_target_cap, low)
+    # No upward flicker, but a stale low cap is not held forever:
+    # it rises at most CAP_RISE_RATE_MS * dt per frame.
+    self.assertGreaterEqual(cs.v_target_cap, low)
+    self.assertLessEqual(cs.v_target_cap, low + 0.5 * 0.05 + 1e-9)
+    self.assertLess(cs.v_target_cap, 20.0 - 5 * KPH)
 
   def test_invalid_points_and_length_mismatch(self):
     cs = CurveSpeed(0.05)
@@ -101,9 +105,24 @@ class TestCurveSpeed(unittest.TestCase):
   def test_stock_offset_strict_bool(self):
     cs = CurveSpeed(0.05)
     for _ in range(40):
-      offset = cs.update(CURVE, 0.0, offset_kph=0, stock_offset_enabled=1)
-    self.assertEqual(offset, 0.0)  # 1 is not True: stock offset off, no cap at offset 0
+      offset = cs.update(CURVE, 0.0, offset_kph=0, stock_offset_enabled='yes')
+    self.assertEqual(offset, 0.0)  # garbage is not True: stock offset off
     self.assertIsNone(cs.v_target_cap)
+    cs = CurveSpeed(0.05)
+    for _ in range(40):
+      offset = cs.update(CURVE, 0.0, offset_kph=0, stock_offset_enabled=1)
+    self.assertLess(offset, 0.0)  # 1 counts as True
+
+  def test_roll_unknown_conservative(self):
+    # lat accel 15*0.15=2.25 < 2.8 with known roll 0: no curve.
+    mild = model([0.0, 2.0], [15.0, 15.0], [0.0, 0.15])
+    cs = CurveSpeed(0.05)
+    self.assertEqual(cs.update(mild, 0.0, offset_kph=-5), 0.0)
+    self.assertIsNone(cs.v_target_cap)
+    # Unknown roll must not understate it: margin makes it a curve.
+    cs = CurveSpeed(0.05)
+    cs.update(mild, NAN, offset_kph=-5)
+    self.assertIsNotNone(cs.v_target_cap)
 
 
 class TestTurnSpeed(unittest.TestCase):
@@ -112,9 +131,10 @@ class TestTurnSpeed(unittest.TestCase):
     for bad in GARBAGE:
       self.assertLessEqual(turn_capped_v_cruise(15, bad, True, 2.0), 20 * KPH)
       self.assertLessEqual(turn_capped_v_cruise(15, 10, True, bad), 20 * KPH)
-    self.assertEqual(turn_capped_v_cruise(NAN, 10, True, 2.0), 0.0)
-    self.assertEqual(turn_capped_v_cruise(15, 10, 1, 2.0), 15)       # strict blinker
-    self.assertEqual(turn_capped_v_cruise(15, 10, True, 2.0, enabled=1), 15)
+    self.assertAlmostEqual(turn_capped_v_cruise(NAN, 10, True, 2.0), 20 * KPH)  # cap, never 0
+    self.assertAlmostEqual(turn_capped_v_cruise(15, 10, 1, 2.0), 20 * KPH)  # blinker=1 counts
+    self.assertEqual(turn_capped_v_cruise(15, 10, 'yes', 2.0), 15)          # garbage does not
+    self.assertAlmostEqual(turn_capped_v_cruise(15, 10, True, 2.0, enabled=1), 20 * KPH)
     self.assertEqual(turn_capped_v_cruise(15, 20, True, 2.0), 15)    # >60 km/h
     self.assertEqual(turn_capped_v_cruise(15, 10, True, 0.5), 15)    # no turn predicted
     self.assertEqual(turn_capped_v_cruise(5, 10, True, 2.0), 5)      # never raises
@@ -135,11 +155,13 @@ class TestTurnSpeed(unittest.TestCase):
     cap = TurnSpeedCap(0.05)
     cap.update(15, 10, True, 2.0)
     out = None
-    for _ in range(1300):  # >60 s stuck condition
+    for _ in range(1300):  # >60 s, condition persists: timer must not uncap mid-turn
       out = cap.update(15, 10, True, 2.0)
+    self.assertAlmostEqual(out, 20 * KPH)
+    # Once the condition actually clears, release after RELEASE_S.
+    for _ in range(60):
+      out = cap.update(15, 10, False, 0.0)
     self.assertEqual(out, 15)
-    self.assertEqual(cap.update(15, 10, True, 2.0), 15)  # cooldown, no instant re-trigger
-    cap.update(15, 10, False, 0.0)
     self.assertAlmostEqual(cap.update(15, 10, True, 2.0), 20 * KPH)
     self.assertEqual(cap.update(15, 10, True, 2.0, enabled=False), 15)
 
@@ -150,9 +172,12 @@ class TestMapCaps(unittest.TestCase):
     self.assertEqual(residential_capped_v_cruise(15, 40 * KPH, True), 15)  # not residential
     for bad in GARBAGE + [0.0, -3.0, 1.0]:  # valid flag + garbage value: fail closed
       self.assertLessEqual(residential_capped_v_cruise(15, bad, True), 30 * KPH, bad)
-    self.assertEqual(residential_capped_v_cruise(15, 30 * KPH, 1), 15)     # strict valid
+    self.assertAlmostEqual(residential_capped_v_cruise(15, 30 * KPH, 1), 30 * KPH)  # valid=1 counts
     self.assertEqual(residential_capped_v_cruise(15, 30 * KPH, True, enabled='yes'), 15)
-    self.assertEqual(residential_capped_v_cruise(NAN, 30 * KPH, True), 0.0)
+    self.assertAlmostEqual(residential_capped_v_cruise(NAN, 30 * KPH, True), 30 * KPH)  # never 0
+    # Low-limit continuity: 4.9 and 5.0 km/h limits give ~same cap.
+    self.assertAlmostEqual(residential_capped_v_cruise(15, 4.9 * KPH, True), 5 * KPH)
+    self.assertAlmostEqual(residential_capped_v_cruise(15, 5.0 * KPH, True), 5 * KPH)
     self.assertEqual(residential_capped_v_cruise(5, 30 * KPH, True), 5)    # never raises
 
   def test_speed_limit_link(self):
@@ -160,7 +185,8 @@ class TestMapCaps(unittest.TestCase):
     for bad in GARBAGE + [0.0, -1.0, 100.0]:  # valid + garbage: 30 km/h fallback, not uncapped
       self.assertLessEqual(speed_limit_capped_v_cruise(20, bad, True), 30 * KPH, bad)
     self.assertEqual(speed_limit_capped_v_cruise(20, 50 * KPH, False), 20)
-    self.assertEqual(speed_limit_capped_v_cruise(NAN, 50 * KPH, True), 0.0)
+    self.assertAlmostEqual(speed_limit_capped_v_cruise(NAN, 50 * KPH, True), 30 * KPH)  # never 0
+    self.assertAlmostEqual(speed_limit_capped_v_cruise(20, 50 * KPH, 1), 50 * KPH)
 
 
 class TestHillHold(unittest.TestCase):
@@ -173,8 +199,13 @@ class TestHillHold(unittest.TestCase):
     for grade in (None, NAN, INF, 'x', True):
       a, stop, active = hill_hold(0.5, True, 0.0, True, grade)
       self.assertEqual((a, stop, active), (-0.5, True, True), grade)
-      a, stop, _ = hill_hold(0.5, False, -0.5, False, grade)  # rollback, grade unknown
-      self.assertEqual((a, stop), (-1.0, True), grade)
+      # Rollback, grade unknown, no stop intent: must not intervene
+      # (flat/downhill or intentional reverse; Ergo high, new spec).
+      a, stop, active = hill_hold(0.5, False, -0.5, False, grade)
+      self.assertEqual((a, stop, active), (0.5, False, False), grade)
+      # Same rollback WITH stop intent still brakes (hold accel).
+      a, stop, _ = hill_hold(0.5, True, -0.5, False, grade)
+      self.assertEqual((a, stop), (-0.5, True), grade)
 
   def test_garbage_accel_brakes(self):
     for bad in GARBAGE:
@@ -186,15 +217,26 @@ class TestHillHold(unittest.TestCase):
   def test_driver_override_strict(self):
     self.assertEqual(hill_hold(0.5, True, 0.0, True, 0.08, gas_pressed=True)[2], False)
     self.assertEqual(hill_hold(0.5, True, 0.0, True, 0.08, brake_pressed=True)[2], False)
-    # Non-True gas does not release the hold.
-    self.assertEqual(hill_hold(0.5, True, 0.0, True, 0.08, gas_pressed=1)[1], True)
-    self.assertEqual(hill_hold(0.5, True, 0.0, True, 0.08, enabled=1)[2], False)
+    # Garbage gas does not release the hold; gas=1 is driver intent.
+    self.assertEqual(hill_hold(0.5, True, 0.0, True, 0.08, gas_pressed='yes')[1], True)
+    self.assertEqual(hill_hold(0.5, True, 0.0, True, 0.08, gas_pressed=1)[2], False)
+    self.assertEqual(hill_hold(0.5, True, 0.0, True, 0.08, enabled='yes')[2], False)
 
   def test_start_comp_only_when_intending_to_move(self):
     a, _, active = hill_hold(0.0, False, 0.0, True, 0.08)
     self.assertTrue(active and 0.0 < a <= 0.8)
     a, _, active = hill_hold(-1.0, False, 0.0, True, 0.08)  # planner braking: no launch
     self.assertEqual((a, active), (-1.0, False))
+    # Ergo critical counterexample: braking request flipped to accel.
+    a, stop, active = hill_hold(-0.05, False, 0.0, False, 0.03)
+    self.assertLessEqual(a, 0.0)
+    self.assertFalse(active)
+    # NaN ego speed must not weaken a strong brake request to -0.5.
+    self.assertEqual(hill_hold(-3.0, True, NAN, True, 0.08), (-3.0, True, True))
+    # Small rollback magnitude still brakes.
+    self.assertEqual(hill_hold(0.5, False, -0.05, False, 0.08), (-1.0, True, True))
+    # Disabled + garbage accel: no invented brake request.
+    self.assertEqual(hill_hold(NAN, False, 0.0, True, 0.08, enabled=False), (0.0, False, False))
 
   def test_estimate_grade(self):
     self.assertAlmostEqual(estimate_grade([0, 10], [0, 0.8]), 0.08)
@@ -210,7 +252,23 @@ class TestSignalStop(unittest.TestCase):
       for ped in (True, False, None, 1):
         self.assertFalse(signal_braking_allowed(setting, ped))
 
+  def test_hold_gate_forced_off(self):
+    # Pedestrian check unimplemented: hold can never engage, even
+    # wired directly (Ergo high).
+    hold = SignalStopHold()
+    self.assertEqual(hold.update(True, False, False, False, False, True), (False, False))
+    self.assertFalse(hold.holding)
+
   def test_hold_no_timeout_release(self):
+    import openpilot.selfdrive.controls.lib.signal_stop as ss
+    orig = ss.PEDESTRIAN_CHECK_IMPLEMENTED
+    ss.PEDESTRIAN_CHECK_IMPLEMENTED = True
+    try:
+      self._hold_machine()
+    finally:
+      ss.PEDESTRIAN_CHECK_IMPLEMENTED = orig
+
+  def _hold_machine(self):
     hold = SignalStopHold()
     self.assertEqual(hold.update(True, False, False, False, False, True), (True, True))
     for _ in range(100000):  # no elapsed-time input exists; never releases
@@ -218,7 +276,7 @@ class TestSignalStop(unittest.TestCase):
     # Green alone, green+pedestrian present, non-strict values: no release.
     self.assertEqual(hold.update(False, True, False, False, False, True), (True, True))
     self.assertEqual(hold.update(False, True, True, True, False, True), (True, True))
-    self.assertEqual(hold.update(False, 1, 1, False, False, True), (True, True))
+    self.assertEqual(hold.update(False, 'yes', 'yes', False, False, True), (True, True))
     self.assertEqual(hold.update(True, True, True, False, False, True), (True, True))
     # Green + pedestrian clear releases; driver start releases.
     self.assertEqual(hold.update(False, True, True, False, False, True), (False, False))
@@ -228,7 +286,14 @@ class TestSignalStop(unittest.TestCase):
 
 class TestStopSign(unittest.TestCase):
   def test_latch_only_gas_releases(self):
-    self.assertEqual(stop_sign_assessment(10, 0, True, False, True, False, False), (0.0, True, True, True))
+    # Confirmed stop sign (not a signal): latch engages.
+    self.assertEqual(stop_sign_assessment(10, 0, True, False, True, False, False, signal_context=False),
+                     (0.0, True, True, True))
+    # Unknown / red-light context: warn only, no latch, no force
+    # (signal braking is forced OFF; Ergo critical separation).
+    for ctx in (None, True):
+      v, warn, force, hold = stop_sign_assessment(10, 0, True, False, True, False, False, signal_context=ctx)
+      self.assertEqual((warn, force, hold), (True, False, False), ctx)
     # Setting flip, model change, lead appearing, speed: hold stays.
     self.assertEqual(stop_sign_assessment(10, 5, False, True, False, False, True, enabled=False),
                      (0.0, True, True, True))
@@ -236,14 +301,17 @@ class TestStopSign(unittest.TestCase):
       self.assertEqual(stop_sign_assessment(bad, bad, False, False, False, False, True),
                        (0.0, True, True, True), bad)
     self.assertEqual(stop_sign_assessment(10, 0, True, False, True, True, True)[1:], (False, False, False))
-    self.assertEqual(stop_sign_assessment(10, 0, True, False, True, 1, True)[3], True)  # strict gas
+    self.assertEqual(stop_sign_assessment(10, 0, True, False, True, 'yes', True)[3], True)  # garbage gas
+    self.assertEqual(stop_sign_assessment(10, 0, True, False, True, 1, True)[3], False)     # gas=1 releases
 
   def test_approach_and_no_map_braking(self):
     v, warn, force, hold = stop_sign_assessment(15, 8, True, False, False, False, False)
     self.assertEqual((v, warn, force, hold), (8, True, False, False))  # never accelerate toward stop
     # Lead present or model not stopping: no action (no map input exists).
     self.assertEqual(stop_sign_assessment(15, 8, True, True, False, False, False), (15, False, False, False))
-    self.assertEqual(stop_sign_assessment(15, 0, 1, False, True, False, False), (15, False, False, False))
+    self.assertEqual(stop_sign_assessment(15, 0, 'yes', False, True, False, False), (15, False, False, False))
+    # model_should_stop=1, unknown context: warn, no latch.
+    self.assertEqual(stop_sign_assessment(15, 0, 1, False, True, False, False)[1:], (True, False, False))
     self.assertEqual(stop_sign_assessment(NAN, 8, True, False, False, False, False), (0.0, False, False, False))
 
 
@@ -255,16 +323,26 @@ class TestNarrowDetectionLane(unittest.TestCase):
     for bad in GARBAGE:
       v, warn, slow = narrow_road_assessment(bad, bad, bad, bad, bad, enabled=bad)
       self.assertTrue(math.isfinite(v) and not slow, bad)
-    self.assertEqual(narrow_road_assessment(15, 8, 3.5, 1, 10)[1:], (True, True))   # width alone
-    self.assertEqual(narrow_road_assessment(15, 8, None, 1, 10), (15, False, False))  # strict parked
+    self.assertEqual(narrow_road_assessment(15, 8, 3.5, 1, 10)[1:], (True, True))
+    self.assertEqual(narrow_road_assessment(15, 8, None, 1, 10)[1:], (True, True))  # parked=1 counts
+    self.assertEqual(narrow_road_assessment(15, 8, None, 'yes', 10), (15, False, False))
     self.assertEqual(narrow_road_assessment(15, 8, 3.5, False, 9), (15, False, False))
+    # Driver override with gas=1 must work (Ergo high).
+    self.assertEqual(narrow_road_assessment(15, 8, 3.9, False, 10, gas_pressed=1), (15, True, False))
+    # Unknown ego speed + persistent narrow: warn and slow, not silent.
+    self.assertEqual(narrow_road_assessment(15, NAN, 3.5, False, 10), (20 * KPH, True, True))
+    # Invalid cruise target: slow target, never 0.
+    self.assertEqual(narrow_road_assessment(NAN, 8, 3.5, False, 10), (20 * KPH, True, True))
 
   def test_detection(self):
     self.assertEqual(detection_warning(10, True, 20, 0.0, -20, 0.9, 0.0, 10), 'wrong_way')
     self.assertEqual(detection_warning(10, True, 20, 1.5, -5, 0.9, 3.0, 10), 'bicycle')
     self.assertEqual(detection_warning(10, True, 10, 0.0, -2, 0.9, 8.0, 10), 'lead')
-    self.assertIsNone(detection_warning(10, 1, 20, 0.0, -20, 0.9, 0.0, 10))       # strict lead
-    self.assertIsNone(detection_warning(10, True, 20, 0.0, -20, 1.5, 0.0, 10))    # prob > 1
+    self.assertEqual(detection_warning(10, 1, 20, 0.0, -20, 0.9, 0.0, 10), 'wrong_way')  # lead=1
+    self.assertIsNone(detection_warning(10, 'yes', 20, 0.0, -20, 0.9, 0.0, 10))
+    # Garbage prob must not silence a close-lead warning.
+    self.assertEqual(detection_warning(10, True, 10, 0.0, -2, NAN, NAN, 10), 'lead')
+    self.assertEqual(detection_warning(10, True, 20, 0.0, -20, 1.5, 0.0, 10), None)  # prob>1: no wrong_way
     for bad in GARBAGE:
       self.assertIsNone(detection_warning(bad, True, bad, bad, bad, bad, bad, bad), bad)
 
@@ -276,6 +354,7 @@ class TestNarrowDetectionLane(unittest.TestCase):
       self.assertFalse(lane_position_warning(bad, False, bad, bad, enabled=bad), bad)
       self.assertIsNone(recommended_offset(bad, False, bad), bad)
     self.assertEqual(recommended_offset(True, False, 6.0), 1.0)
+    self.assertEqual(recommended_offset(False, True, 6.0), 0.0)  # right turn: center, not far right
     self.assertIsNone(recommended_offset(True, False, INF))
 
 
@@ -315,7 +394,21 @@ class TestPlannerHelpers(unittest.TestCase):
     self.assertIn('setting = False', planner)
     self.assertIn('signal_braking_allowed(setting)', planner)
     sp = (lib.parents[2] / 'sunnypilot/selfdrive/controls/lib/longitudinal_planner.py').read_text()
-    self.assertIn('_finite(v_target, fallback=None)', sp)  # NaN target excluded from min()
+    self.assertIn('_finite(v_target, fallback=None)', sp)
+    # Active-but-invalid target fails closed, not excluded (Ergo critical).
+    self.assertIn('targets[source] = (0.0, -0.5)', sp)
+    # NaN ego/cruise and MPC failure invalidate the plan.
+    self.assertIn("v_ego_raw = _finite(sm['carState'].vEgo, fallback=None)", planner)
+    self.assertIn('self._plan_invalid = self._plan_invalid or not', planner)
+    self.assertIn('MPC update failed, plan invalid', planner)
+    # Enable flags initialise to params defaults (no startup fail-open).
+    self.assertIn('self._residential30 = False', planner)
+    self.assertIn('signal_context=None', planner)  # no signal latch from planner
+    # soundd: no KeyError path, fallback tone instead of silence.
+    soundd = (lib.parents[1] / 'ui/soundd.py').read_text()
+    self.assertIn('sound_list.get(self.current_alert)', soundd)
+    self.assertIn('using fallback tone', soundd)
+    self.assertNotIn('len(self.loaded_sounds[self.current_alert])', soundd)
 
 
 if __name__ == '__main__':

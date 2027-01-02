@@ -1,22 +1,21 @@
 import math
 
-# FalconPilot item 6: cap the cruise target at the map speed limit.
-# Target-speed cap only; map data alone never brakes, and a lower
-# driver-set speed is never raised. If the map claims a valid limit
-# but the value is garbage/implausible, fail closed to a 30 km/h cap
-# instead of releasing to the uncapped cruise speed (the planner
-# additionally latches the last valid cap across validity flicker).
+# FalconPilot: general-road map speed-limit link (stock Sunnypilot
+# Speed Limit Assist is highway-oriented). Cap target speed only;
+# never raise a lower driver-set speed, map data alone never brakes.
+# Garbage/implausible valid limit fails closed to a 30 km/h cap
+# instead of releasing to uncapped cruise.
 MIN_LIMIT_MS = 5.0 / 3.6
 MAX_LIMIT_MS = 40.0  # 144 km/h, above any Japanese limit
 FALLBACK_CAP_MS = 30.0 / 3.6
 
 
-def _num(value):
-  if isinstance(value, bool):
+def _num(x):
+  if isinstance(x, bool) or not isinstance(x, (int, float)):
     return None
   try:
-    value = float(value)
-  except (TypeError, ValueError, OverflowError):
+    value = float(x)
+  except (OverflowError, ValueError):
     return None
   return value if math.isfinite(value) else None
 

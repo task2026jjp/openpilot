@@ -28761,9 +28761,10 @@ def restore_voice_wavs(directory: str) -> list[str]:
   for name, b64 in VOICE_WAV_B64.items():
     try:
       path = os.path.join(directory, name)
-      if not os.path.exists(path):
-        with open(path, "wb") as f:
-          f.write(base64.b64decode(b64))
+      tmp = path + ".tmp"
+      with open(tmp, "wb") as f:
+        f.write(base64.b64decode(b64))
+      os.replace(tmp, path)
       restored.append(name)
     except Exception:
       continue

@@ -1,19 +1,19 @@
 import math
+import numbers
 
-# FalconPilot item 5: residential-road 30 km/h cap.
-# Target-speed cap only; map data alone never brakes, and a lower
-# driver-set speed is never raised. If the map claims a valid limit
-# but the value is garbage/implausibly low, fail closed to the
-# 30 km/h cap instead of releasing to the uncapped cruise speed.
-# A valid limit above 30 km/h means "not a residential road": no cap.
+# FalconPilot item 5: residential road 30 km/h cap.
+# Detection available in this tree is the map speed limit from
+# liveMapDataSP (no road-class field is exposed): a valid map limit
+# at or below 30 km/h is treated as a residential / living road.
+# This only caps the cruise target speed; it never raises a lower
+# driver-set speed and never commands braking by itself.
 RESIDENTIAL_CAP_KPH = 30.0
 KPH_TO_MS = 1000.0 / 3600.0
 RESIDENTIAL_CAP_MS = RESIDENTIAL_CAP_KPH * KPH_TO_MS
-MIN_PLAUSIBLE_LIMIT_MS = 5.0 * KPH_TO_MS
 
 
-def _num(value):
-  if isinstance(value, bool):
+def _finite_real(value):
+  if isinstance(value, bool) or not isinstance(value, numbers.Real):
     return None
   try:
     value = float(value)
@@ -23,13 +23,13 @@ def _num(value):
 
 
 def residential_capped_v_cruise(v_cruise_ms, map_speed_limit_ms, map_speed_limit_valid, enabled=True):
-  v = _num(v_cruise_ms)
-  v_cruise_ms = 0.0 if v is None else max(0.0, v)
   if enabled is not True or map_speed_limit_valid is not True:
     return v_cruise_ms
-  limit = _num(map_speed_limit_ms)
-  if limit is None or limit < MIN_PLAUSIBLE_LIMIT_MS:
-    return min(v_cruise_ms, RESIDENTIAL_CAP_MS)
-  if limit > RESIDENTIAL_CAP_MS + 0.1:
+
+  v_cruise = _finite_real(v_cruise_ms)
+  map_speed_limit = _finite_real(map_speed_limit_ms)
+  if v_cruise is None or map_speed_limit is None:
     return v_cruise_ms
-  return min(v_cruise_ms, RESIDENTIAL_CAP_MS, limit)
+  if map_speed_limit <= 0.0 or map_speed_limit > RESIDENTIAL_CAP_MS + 0.1:
+    return v_cruise_ms
+  return min(v_cruise, RESIDENTIAL_CAP_MS, map_speed_limit)

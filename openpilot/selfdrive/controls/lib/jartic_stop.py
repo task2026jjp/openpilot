@@ -1,6 +1,12 @@
 import math
 import os
 import struct
+from numbers import Real
+
+def _ok(lat, lon, b):
+  def ok(x):
+    return isinstance(x, Real) and not isinstance(x, bool) and math.isfinite(x)
+  return ok(lat) and ok(lon) and ok(b) and 20.0 < lat < 46.0 and 122.0 < lon < 154.0
 
 # FalconPilot: JARTIC stop-sign data (stop.bin).
 # Format: sequence of little-endian int32 pairs (lat*1e7, lon*1e7),
@@ -49,7 +55,7 @@ class JarticStopData:
     opposite direction or a side road can also match. That is a
     known limitation; this is announcement only, never braking.
     """
-    if not (math.isfinite(lat) and math.isfinite(lon) and math.isfinite(bearing_deg)):
+    if not _ok(lat, lon, bearing_deg):
       return None
     if lat == 0.0 and lon == 0.0:
       return None
