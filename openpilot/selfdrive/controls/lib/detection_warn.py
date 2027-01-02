@@ -29,7 +29,7 @@ def detection_warning(v_ego_ms, lead_present, lead_d_rel, lead_y_rel, lead_v_rel
     return None
   if consecutive_frames < MIN_CONSECUTIVE_FRAMES:
     return None
-  if not isinstance(lead_present, bool):
+  if lead_present is not True:
     return None
 
   vals = [v_ego_ms, lead_d_rel, lead_y_rel, lead_v_rel, lead_prob, lead_v_abs]

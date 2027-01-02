@@ -63,7 +63,7 @@ class FalconPairingDialog(Widget):
       if not device_id:
         self._drop_texture()
         self._status = "No device ID"
-        self._expires_at = 0.0
+        self._expires_at = time.monotonic() + 10
         self._failed = True
         return
       # The bundled libparams may not know Falcon keys yet (params_keys.h
@@ -80,7 +80,7 @@ class FalconPairingDialog(Widget):
       if not payload:
         self._drop_texture()
         self._status = "QR disabled"
-        self._expires_at = 0.0
+        self._expires_at = time.monotonic() + 10
         self._failed = True
         return
       token = payload.rsplit("token=", 1)[-1]
@@ -124,12 +124,15 @@ class FalconPairingDialog(Widget):
         if generation == self._generation:
           self._failed = not ok
           self._status = "Scan QR" if ok else "Register failed"
+          if not ok:
+            self._expires_at = time.monotonic() + 10
     except Exception:
       cloudlog.exception("Falcon QR pairing register failed")
       with self._lock:
         if generation == self._generation:
           self._failed = True
           self._status = "Register failed"
+          self._expires_at = time.monotonic() + 10
 
   def _render(self, rect: rl.Rectangle) -> int:
     rl.clear_background(rl.Color(224, 224, 224, 255))

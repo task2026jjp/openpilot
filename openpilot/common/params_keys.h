@@ -214,6 +214,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"FalconSettingSoundEnabled", {PERSISTENT | BACKUP, BOOL, "1"}},
     {"FalconLeadSoundEnabled", {PERSISTENT | BACKUP, BOOL, "1"}},
     {"FalconSignalLogEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},
+    {"FalconSettingsSyncSeq", {PERSISTENT, INT, "0"}},
     {"QuickBootToggle", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"QuietMode", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"RainbowMode", {PERSISTENT | BACKUP, BOOL, "0"}},

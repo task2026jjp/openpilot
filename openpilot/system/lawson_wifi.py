@@ -77,7 +77,7 @@ def main():
         day = time.strftime("%Y-%m-%d")
         attempts = 0
       enabled = params.get_bool("FalconLawsonWifiEnabled")
-      is_onroad = params.get_bool("IsOnroad")
+      is_onroad = not params.get_bool("IsOffroad")
       action = decide(enabled, is_onroad, _active_wifi(), _ssid_visible(), attempts)
       if action == "connect":
         attempts += 1
@@ -95,7 +95,9 @@ def main():
             cloudlog.warning("falcon lawson wifi: portal host not allowlisted, disconnecting")
             _nmcli("connection", "down", PROFILE)
         except Exception:
-          pass
+          # Unverified network: disconnect (fail-closed).
+          cloudlog.warning("falcon lawson wifi: portal check failed, disconnecting")
+          _nmcli("connection", "down", PROFILE)
     except Exception:
       cloudlog.exception("falcon lawson wifi error")
     time.sleep(60)

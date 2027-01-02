@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+import math
+
 import numpy as np
 
 import openpilot.cereal.messaging as messaging
@@ -37,12 +39,33 @@ A_FORCE_DECEL_MIN = -1.2  # unresponsive driver, soft disable
 CONTROL_N_T_IDX = ModelConstants.T_IDXS[:CONTROL_N]
 
 
+def _finite(x, fallback=0.0):
+  try:
+    x = float(x)
+  except (TypeError, ValueError, OverflowError):
+    return fallback
+  return x if math.isfinite(x) else fallback
+
+
 def get_cruise_accel(v_cruise, v_ego, a_cruise_prev, a_target_prev, dt, a_min=A_CRUISE_MIN):
+  # NaN/inf must never persist in a_cruise (it would brake forever).
+  v_cruise, v_ego = _finite(v_cruise), _finite(v_ego)
+  a_cruise_prev, a_target_prev = _finite(a_cruise_prev), _finite(a_target_prev)
+  dt = _finite(dt, DT_MDL) or DT_MDL
+  a_min = _finite(a_min, A_CRUISE_MIN)
   target_accel = np.clip(v_cruise - v_ego, a_min, ACCEL_MAX)
   j_cruise = np.interp(v_ego, J_CRUISE_BP, J_CRUISE_VALS)
   target_accel = float(np.clip(target_accel, min(a_cruise_prev, a_target_prev) - j_cruise * dt, a_cruise_prev + j_cruise * dt))
 
   return target_accel
+
+
+def _gear_is_drive(cs):
+  # Fail-closed: only an explicit Drive gear allows voice announcements.
+  try:
+    return str(getattr(cs, 'gearShifter', '')).lower().endswith('drive')
+  except Exception:
+    return False
 
 
 class LongitudinalPlanner(LongitudinalPlannerSP):
@@ -55,28 +78,29 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     self.accel_boost = AccelBoost()
     self.curve_speed = CurveSpeed(dt)
     self._residential30_counter = 0
-    self._residential30 = True
+    self._residential30 = False
     self._speed_limit_link_counter = 0
-    self._speed_limit_link = True
+    self._speed_limit_link = False
     self._turn_speed_counter = 0
-    self._turn_speed = True
+    self._turn_speed = False
     self._hill_hold_counter = 0
-    self._hill_hold = True
+    self._hill_hold = False
     self._narrow_counter = 0
     self._narrow_enabled_counter = 0
-    self._narrow_enabled = True
+    self._narrow_enabled = False
     self._narrow_warn_counter = 0
     self._stop_sign_counter = 0
-    self._stop_sign_enabled_flag = True
+    self._stop_sign_enabled_flag = False
     self._stop_hold_active = False
     self._signal_hold = SignalStopHold()
     self._detection_counter = 0
+    self._detection_kind = None
     self._detection_enabled_counter = 0
     self._lane_position_counter = 0
-    self._lane_position_enabled_flag = True
+    self._lane_position_enabled_flag = False
     self._residential_voice_active = False
     self._residential_voice_cooldown = 0
-    self._detection_enabled_flag = True
+    self._detection_enabled_flag = False
     self._voice = VoiceAnnouncer()
     self._voice_frame = 0
     self._voice_enabled = {}
@@ -85,13 +109,13 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     self._jartic_stop_tried = False
     self._stop_chime_active = False
     self._stop_chime_last = -1e9
-    self._stop_chime_enabled = True
+    self._stop_chime_enabled = False
     self._red_voice_active = False
     self._red_voice_last = -1e9
-    self._red_voice_enabled = True
+    self._red_voice_enabled = False
     self._params_snapshot = None
-    self._setting_sound_enabled = True
-    self._lead_sound_enabled = True
+    self._setting_sound_enabled = False
+    self._lead_sound_enabled = False
     self._lead_was_present = False
     self._lead_was_stopped = False
     self._lead_sound_last = -1e9
@@ -115,7 +139,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
         from openpilot.common.params import Params
         self._residential30 = Params().get_bool("FalconResidential30Enabled")
       except Exception:
-        self._residential30 = True
+        self._residential30 = False
     return self._residential30
 
   def _speed_limit_link_enabled(self):
@@ -125,7 +149,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
         from openpilot.common.params import Params
         self._speed_limit_link = Params().get_bool("FalconSpeedLimitLinkEnabled")
       except Exception:
-        self._speed_limit_link = True
+        self._speed_limit_link = False
     return self._speed_limit_link
 
   def _turn_speed_enabled(self):
@@ -135,7 +159,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
         from openpilot.common.params import Params
         self._turn_speed = Params().get_bool("FalconTurnSpeedEnabled")
       except Exception:
-        self._turn_speed = True
+        self._turn_speed = False
     return self._turn_speed
 
   def _hill_hold_enabled(self):
@@ -145,7 +169,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
         from openpilot.common.params import Params
         self._hill_hold = Params().get_bool("FalconHillHoldEnabled")
       except Exception:
-        self._hill_hold = True
+        self._hill_hold = False
     return self._hill_hold
 
   def _narrow_road_enabled(self):
@@ -155,7 +179,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
         from openpilot.common.params import Params
         self._narrow_enabled = Params().get_bool("FalconNarrowRoadEnabled")
       except Exception:
-        self._narrow_enabled = True
+        self._narrow_enabled = False
     return self._narrow_enabled
 
   def _stop_sign_enabled(self):
@@ -165,7 +189,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
         from openpilot.common.params import Params
         self._stop_sign_enabled_flag = Params().get_bool("FalconStopSignEnabled")
       except Exception:
-        self._stop_sign_enabled_flag = True
+        self._stop_sign_enabled_flag = False
     return self._stop_sign_enabled_flag
 
   def _detection_enabled(self):
@@ -175,7 +199,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
         from openpilot.common.params import Params
         self._detection_enabled_flag = Params().get_bool("FalconDetectionWarnEnabled")
       except Exception:
-        self._detection_enabled_flag = True
+        self._detection_enabled_flag = False
     return self._detection_enabled_flag
 
   def _lane_position_enabled(self):
@@ -185,7 +209,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
         from openpilot.common.params import Params
         self._lane_position_enabled_flag = Params().get_bool("FalconLanePositionEnabled")
       except Exception:
-        self._lane_position_enabled_flag = True
+        self._lane_position_enabled_flag = False
     return self._lane_position_enabled_flag
 
   def _jartic_stop_announce(self, sm, cs):
@@ -221,9 +245,9 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
   def update(self, sm):
     LongitudinalPlannerSP.update(self, sm)
 
-    v_ego = sm['carState'].vEgo
+    v_ego = _finite(sm['carState'].vEgo)
     personality = sm['selfdriveState'].personality
-    v_cruise_kph = min(sm['carState'].vCruise, V_CRUISE_MAX)
+    v_cruise_kph = min(_finite(sm['carState'].vCruise, V_CRUISE_UNSET), V_CRUISE_MAX)
     v_cruise = v_cruise_kph * CV.KPH_TO_MS
     a_cruise_min = A_CRUISE_MIN
     if sm['controlsState'].forceDecel:
@@ -239,8 +263,10 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     reset_state = reset_state or not v_cruise_initialized
 
     if reset_state:
+      self._stop_hold_active = False
+      self._stop_sign_force_stop = False
       self.v_desired_filter.x = v_ego
-      self.output_a_target = np.clip(sm['carState'].aEgo, ACCEL_MIN, ACCEL_MAX)
+      self.output_a_target = np.clip(_finite(sm['carState'].aEgo), ACCEL_MIN, ACCEL_MAX)
       self.a_cruise = self.output_a_target
       self.accel_boost.reset()
       self.curve_speed.reset()
@@ -293,7 +319,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
                                              enabled=self._residential30_enabled())
       residential_now = bool(map_data.speedLimitValid) and 0 < map_data.speedLimit <= 30.0 / 3.6 + 0.1
       self._residential_voice_cooldown = max(0, self._residential_voice_cooldown - 1)
-      if residential_now and not self._residential_voice_active and self._residential_voice_cooldown == 0:
+      if residential_now and self._residential30 and _gear_is_drive(sm['carState']) and not self._residential_voice_active and self._residential_voice_cooldown == 0:
         try:
           from openpilot.common.params import Params
           if Params().get_bool("FalconVoiceResidentialEnabled"):
@@ -369,7 +395,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
       pass
     # FalconPilot item 11: stop sign warning / hold. No map-only braking;
     # hold a model-planned stop (no lead) until driver accelerator input.
-    self._stop_sign_force_stop = False
+    _prev_force_stop = getattr(self, '_stop_sign_force_stop', False)
     try:
       cs = sm['carState']
       lead_present = sm['radarState'].leadOne.present or sm['radarState'].leadTwo.present
@@ -381,7 +407,8 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
       if warn:
         self.events_sp.add(custom.OnroadEventSP.EventName.stopSignWarning)
     except Exception:
-      pass
+      self._stop_sign_force_stop = _prev_force_stop  # never drop a hold on a glitch frame
+      cloudlog.warning("falcon stop_sign assessment failed; keeping previous hold")
     # FalconPilot item 12: stop-line / red-light handling.
     # Pedestrian confirmation is unimplemented, so signal braking is
     # forced OFF in code; warning only, no map-only braking, and a
@@ -409,7 +436,12 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
       candidate = detection_warning(cs.vEgo, lead.present, lead.dRel, lead.yRel, lead.vRel,
                                     prob, v_abs, 10,
                                     enabled=self._detection_enabled())
-      self._detection_counter = self._detection_counter + 1 if candidate else 0
+      if candidate and candidate == self._detection_kind:
+        self._detection_counter += 1
+      elif candidate:
+        self._detection_kind, self._detection_counter = candidate, 1
+      else:
+        self._detection_kind, self._detection_counter = None, 0
       kind = candidate if self._detection_counter >= 10 else None
       if kind:
         self.events_sp.add(custom.OnroadEventSP.EventName.detectionWarning)
@@ -447,7 +479,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
             self._setting_changed_pending = True
           self._params_snapshot = snapshot
         except Exception:
-          self._voice_enabled = {}
+          pass  # keep previous voice settings
       cs = sm['carState']
       lead = sm['radarState'].leadOne
       map_limit = 0.0
@@ -475,7 +507,10 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
         "lane_change": custom.OnroadEventSP.EventName.voiceLaneChange,
         "lead": custom.OnroadEventSP.EventName.voiceLead,
       }
-      fired = self._voice.update(self._voice_frame / 20.0, conditions, self._voice_enabled)
+      gear_ok = _gear_is_drive(cs)
+      if not gear_ok:
+        conditions = {k: False for k in conditions}
+      fired = self._voice.update(self._voice_frame / 20.0, conditions, self._voice_enabled) if gear_ok else []
       for kind in fired:
         self.events_sp.add(event_map[kind])
       # Stop chime: voice takes precedence. The chime sounds only
@@ -490,7 +525,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
       # Red-light voice: no signal detector in this tree, so a model
       # planned stop with no lead at approach speed is the trigger.
       # Voice only; red hold/braking stays gated OFF (item 12).
-      red_cond = bool(sm['modelV2'].action.shouldStop) and not lead.present and cs.vEgo >= 5.0
+      red_cond = gear_ok and bool(sm['modelV2'].action.shouldStop) and not lead.present and cs.vEgo >= 5.0
       if red_cond and not self._red_voice_active and self._red_voice_enabled and now_s - self._red_voice_last >= 30.0:
         self.events_sp.add(custom.OnroadEventSP.EventName.voiceRedLight)
         self._red_voice_last = now_s
@@ -504,7 +539,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
       self._signal_log_active = red_cond
       # Setting / lead sounds are lowest priority: suppressed in a
       # frame where a voice announcement fired.
-      if getattr(self, "_setting_changed_pending", False):
+      if gear_ok and getattr(self, "_setting_changed_pending", False):
         self._setting_changed_pending = False
         if not fired:
           self.events_sp.add(custom.OnroadEventSP.EventName.settingSound)
@@ -512,7 +547,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
       lead_v = lead.vLead if lead_present_now else 0.0
       lead_event = (lead_present_now and not self._lead_was_present) or \
         (lead_present_now and self._lead_was_stopped and lead_v > 1.5 and cs.vEgo < 2.0)
-      if lead_event and self._lead_sound_enabled and not fired and now_s - self._lead_sound_last >= 10.0:
+      if gear_ok and lead_event and self._lead_sound_enabled and not fired and now_s - self._lead_sound_last >= 10.0:
         self.events_sp.add(custom.OnroadEventSP.EventName.leadSound)
         self._lead_sound_last = now_s
       self._lead_was_present = lead_present_now
@@ -523,6 +558,8 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     output_should_stop_e2e = sm['modelV2'].action.shouldStop
 
     self.a_cruise = get_cruise_accel(v_cruise, self.v_desired_filter.x, self.a_cruise, prev_output_a_target, self.dt, a_cruise_min)
+    if not math.isfinite(self.a_cruise):
+      self.a_cruise = 0.0
     cruise_should_stop = should_stop(v_ego, self.a_cruise)
 
     output_a_target_e2e = self.accel_boost.update(sm, output_a_target_e2e, curve_offset)
@@ -544,7 +581,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
         a_target, should_stop_hill, _ = hill_hold(float(self.output_a_target), bool(self.output_should_stop),
                                                   v_ego, cs.standstill, grade,
                                                   brake_pressed=cs.brakePressed, gas_pressed=cs.gasPressed,
-                                                  enabled=self._hill_hold_enabled())
+                                                  enabled=self._hill_hold_enabled() and _gear_is_drive(cs))
         self.output_a_target = float(np.clip(a_target, ACCEL_MIN, ACCEL_MAX))
         if should_stop_hill:
           self.output_should_stop = True

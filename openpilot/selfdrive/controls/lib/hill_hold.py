@@ -98,21 +98,24 @@ def hill_hold(a_target, should_stop, v_ego, standstill, grade,
     if stop_intent and v_ego < ROLLBACK_V_MS:
       return min(a_target, ROLLBACK_ACCEL), True, True
     return a_target, _true(should_stop), False
+  # Hold force must cover gravity on the grade, not a fixed -0.5.
+  hold_accel = max(-2.0, min(HOLD_ACCEL, -(G * max(grade, 0.0) + 0.3)))
+  rollback_accel = max(-2.5, min(ROLLBACK_ACCEL, hold_accel - 0.5))
   if v_ego < ROLLBACK_V_MS and grade >= MIN_GRADE:  # rolling back uphill
-    return min(a_target, ROLLBACK_ACCEL), True, True
+    return min(a_target, rollback_accel), True, True
   if grade < MIN_GRADE:
     # Still protect an existing stop hold at standstill.
     if _true(should_stop) and (_true(standstill) or v_ego < 0.5):
-      return min(a_target, HOLD_ACCEL), True, True
+      return min(a_target, hold_accel), True, True
     return a_target, _true(should_stop), False
   if _true(standstill) or v_ego < 0.5:
     if _true(should_stop):
-      return min(a_target, HOLD_ACCEL), True, True
+      return min(a_target, hold_accel), True, True
     # Starting uphill: cover the hill load so it does not roll back.
     comp = min(G * grade, MAX_GRADE_COMP)
     # Only top up a non-negative (move-intent) request. A braking
     # request must NEVER be flipped into acceleration (Ergo critical:
     # a_target=-0.05, grade=0.03 returned +0.294).
     if 0.0 <= a_target < comp:
-      return comp, False, True
+      return min(comp, a_target + 0.3), False, True  # jerk-limited step
   return a_target, _true(should_stop), False

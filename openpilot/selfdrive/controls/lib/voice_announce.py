@@ -18,7 +18,7 @@ class VoiceAnnouncer:
       return fired
     for kind in KINDS:
       cond = bool(conditions.get(kind, False))
-      if cond and not self._active[kind] and enabled.get(kind, True) \
+      if cond and not self._active[kind] and enabled.get(kind, False) \
           and now_s - self._last_fired[kind] >= COOLDOWN_S:
         fired.append(kind)
         self._last_fired[kind] = now_s

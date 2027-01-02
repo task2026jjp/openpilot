@@ -25,6 +25,9 @@ def sunnylink_ready(params=None) -> bool:
 
 def use_sunnylink_uploader(params) -> bool:
   """Check if the device is ready to use Sunnylink and the uploader is enabled."""
+  # Falcon: never upload onroad when OnroadUploads is OFF.
+  if not params.get_bool("OnroadUploads") and not params.get_bool("IsOffroad"):
+    return False
   return not params.get_bool("NetworkMetered") and sunnylink_ready(params) and params.get_bool("EnableSunnylinkUploader")
 
 
