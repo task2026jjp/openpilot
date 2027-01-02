@@ -37,12 +37,19 @@ def should_connect(enabled: bool) -> bool:
   return enabled is True
 
 
-def read_enabled(params) -> bool:
-  # Unreadable FalconTailscaleEnabled (unknown key in the compiled
-  # params registry) counts as enabled, matching the intended
-  # always-on behaviour. Only a readable explicit False disables.
+ENABLED_FILE = "/data/params/d/FalconTailscaleEnabled"
+
+
+def read_enabled(params, path=ENABLED_FILE) -> bool:
+  # Always-on unless explicitly turned OFF. The param file is the
+  # explicit setting: params_keys.h defaults this key to "0" and
+  # the compiled registry may not know it at all, so a bare
+  # get_bool() False cannot tell "user turned it off" from
+  # "never set". No param file -> enabled; a file containing
+  # 0/false -> disabled.
   try:
-    return params.get_bool("FalconTailscaleEnabled") is not False
+    with open(path) as f:
+      return f.read().strip() not in ("0", "false", "False")
   except Exception:
     return True
 
